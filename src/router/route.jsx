@@ -13,6 +13,7 @@ import SettingPage from '../pages/Settings';
 import AdminPanel from '../pages/AdminPanel';
 import IndexPage from '../pages/Index';
 import ResetPassword from '../pages/ResetPassword';
+import ForgotPassword from '../pages/ForgotPassword';
 
 const AppRouter = () => {
     return (
@@ -20,6 +21,7 @@ const AppRouter = () => {
             <Route path="/" element={<IndexPage />} />
             <Route path="/login" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
             <Route path="/transactions" element={<Layout><TransactionsPage /></Layout>} />
             <Route path="/accounts" element={<Layout><AccountsPage /></Layout>} />

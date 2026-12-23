@@ -28,6 +28,7 @@ import {
   clearAdminReset,
 } from '../../redux/admin/adminReducer';
 import { isAdmin } from '../../helpers/configs';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 
 const emptyCreateForm = {
   fullName: '',
@@ -202,7 +203,7 @@ export default function AdminPanel() {
   };
 
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -214,10 +215,12 @@ export default function AdminPanel() {
                 </h1>
                 <p className="text-muted mb-0">{t('admin_subtitle')}</p>
               </div>
-              <Button color="primary" className="btn-custom" onClick={() => { setCreateForm(emptyCreateForm); setCreateOpen(true); }}>
-                <FontAwesomeIcon icon={faPlus} className="me-2" />
-                {t('admin_createUser')}
-              </Button>
+              <div className="header-actions d-none d-md-flex">
+                <Button color="primary" className="btn-custom" onClick={() => { setCreateForm(emptyCreateForm); setCreateOpen(true); }}>
+                  <FontAwesomeIcon icon={faPlus} className="me-2" />
+                  {t('admin_createUser')}
+                </Button>
+              </div>
             </CardBody>
           </Card>
         </Col>
@@ -447,6 +450,17 @@ export default function AdminPanel() {
           <Button color="primary" onClick={handleEditSave}>{t('save')}</Button>
         </ModalFooter>
       </Modal>
+
+      <FloatingActionMenu
+        items={[
+          {
+            key: 'create-user',
+            label: t('admin_createUser'),
+            icon: faPlus,
+            onClick: () => { setCreateForm(emptyCreateForm); setCreateOpen(true); },
+          },
+        ]}
+      />
     </Container>
   );
 }

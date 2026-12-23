@@ -14,6 +14,7 @@ import {
 
 import TableList from '../../components/ui/tables/TableList';
 import TransactionModal from '../../components/Modals/TransactionModal';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
@@ -174,7 +175,7 @@ export default function TransactionsPage() {
   };
 
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -183,7 +184,7 @@ export default function TransactionsPage() {
                 <h1 className="display-6 fw-bold text-primary mb-1">{t('transactions_title')}</h1>
                 <p className="text-muted mb-0">{t('transactions_subtitle')}</p>
               </div>
-              <div className="d-flex flex-wrap gap-2">
+              <div className="header-actions d-none d-md-flex flex-wrap gap-2">
                 <Button color="secondary" outline onClick={handleApplyRecurring} disabled={applying}>
                   <FontAwesomeIcon icon={faRepeat} className="me-2" />
                   {t('transactions_applyRecurring')}
@@ -322,6 +323,13 @@ export default function TransactionsPage() {
         </Col>
       </Row>
 
+      <FloatingActionMenu
+        items={[
+          { key: 'expense', label: t('transaction_new'), icon: faPlus, onClick: () => openNew('expense') },
+          { key: 'income', label: t('transaction_new_income'), icon: faArrowTrendUp, onClick: () => openNew('income') },
+          { key: 'recurring', label: t('transactions_applyRecurring'), icon: faRepeat, onClick: handleApplyRecurring },
+        ]}
+      />
       <TransactionModal
         isOpen={modalOpen}
         toggle={() => setModalOpen(false)}

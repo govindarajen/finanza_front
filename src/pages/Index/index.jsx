@@ -6,6 +6,7 @@ import {
 import Footer from '../../components/Layout/Footer';
 import LanguageDropDown from '../../components/ui/Navbar/LanguageDropDown';
 import ThemeToggle from '../../components/ui/ThemeToggle';
+import InstallAppButton from '../../components/ui/InstallAppButton';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -31,6 +32,7 @@ export default function IndexPage() {
                     <span>FINANZA</span>
                 </a>
                 <div className="d-flex align-items-center gap-2">
+                    <InstallAppButton />
                     <ThemeToggle />
                     <LanguageDropDown />
                     <Button color="primary" onClick={() => navigate('/login')}>

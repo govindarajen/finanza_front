@@ -89,6 +89,13 @@ export default function Auth() {
             ) : (
               <button className="submitBtn" type="submit">{t('login')}</button>
             )}
+            <button
+              type="button"
+              className="authLinkBtn"
+              onClick={() => navigate('/forgot-password')}
+            >
+              {t('forgotPassword_link')}
+            </button>
           </form>
         </div>
       </div>

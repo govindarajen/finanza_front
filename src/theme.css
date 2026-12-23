@@ -1643,3 +1643,240 @@ code {
 .min-w-0 {
     min-width: 0 !important;
 }
+
+.authLinkBtn {
+    align-self: center;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    color: #60A5FA;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.authLinkBtn:hover {
+    color: var(--fz-lime-light);
+    text-decoration: underline;
+}
+
+/* PWA install button */
+.installAppBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(163, 230, 53, 0.35);
+    background: rgba(132, 204, 22, 0.12);
+    color: var(--fz-lime-light);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.installAppBtn:hover {
+    background: rgba(132, 204, 22, 0.22);
+    border-color: var(--fz-lime-light);
+    color: var(--fz-lime-light);
+}
+
+@media (max-width: 575.98px) {
+    .installAppBtn {
+        padding: 9px 11px;
+    }
+    .installAppBtn span {
+        display: none;
+    }
+}
+
+/* ============================================================
+   Mobile topbar + dropdown fixes
+   ============================================================ */
+@media (max-width: 767.98px) {
+    .app-topbar {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .topbar-actions {
+        gap: 6px;
+    }
+
+    .topbar-icon-btn,
+    .langSwitcher,
+    .installAppBtn,
+    .topbar-menu-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .userChip {
+        padding: 3px;
+        gap: 4px;
+    }
+
+    .userChipName {
+        display: none;
+    }
+
+    /* Keep dropdown menus fully visible inside the mobile viewport. */
+    .topbar-actions .dropdown-menu {
+        position: fixed !important;
+        top: 60px !important;
+        right: 12px !important;
+        left: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+        margin: 0 !important;
+        min-width: 190px;
+        max-width: calc(100vw - 24px);
+        z-index: 1085;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .topbar-search {
+        display: none;
+    }
+
+    .topbar-left {
+        flex: 0 0 auto;
+        gap: 6px;
+    }
+
+    .installAppBtn span {
+        display: none;
+    }
+
+    .installAppBtn {
+        padding: 0;
+    }
+}
+
+/* ============================================================
+   Floating action button + menu (mobile)
+   ============================================================ */
+.fab-backdrop,
+.fab {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    .fab-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.55);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        z-index: 1031;
+    }
+
+    .fab {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+        position: fixed;
+        right: 18px;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        z-index: 1032;
+    }
+
+    .fab-menu {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        max-width: calc(100vw - 36px);
+    }
+
+    .fab-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        max-width: calc(100vw - 36px);
+        padding: 8px 16px 8px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--fz-border-2);
+        background: linear-gradient(180deg, var(--fz-surface-2) 0%, var(--fz-surface) 100%);
+        color: var(--fz-text);
+        font-size: 0.86rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-align: left;
+        cursor: pointer;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+        animation: fabItemIn 0.18s ease both;
+        transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .fab-item:hover,
+    .fab-item:focus {
+        border-color: var(--fz-blue);
+        transform: translateY(-1px);
+    }
+
+    .fab-item-icon {
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(59, 130, 246, 0.16);
+        color: var(--fz-blue);
+        font-size: 0.85rem;
+    }
+
+    .fab-item-label {
+        padding-right: 2px;
+    }
+
+    .fab-btn {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+        color: #ffffff;
+        font-size: 1.25rem;
+        cursor: pointer;
+        box-shadow: 0 14px 32px rgba(37, 99, 235, 0.48);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .fab-btn:active {
+        transform: scale(0.96);
+    }
+
+    .fab.open .fab-btn {
+        transform: rotate(45deg);
+        box-shadow: 0 12px 28px rgba(37, 99, 235, 0.55);
+    }
+
+    .dashboard-page.has-fab {
+        padding-bottom: 104px !important;
+    }
+
+    @keyframes fabItemIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px) scale(0.96);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+}

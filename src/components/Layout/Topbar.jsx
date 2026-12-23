@@ -9,6 +9,7 @@ import {
 import LanguageDropDown from '../ui/Navbar/LanguageDropDown';
 import ProfileDropDown from '../ui/Navbar/profileDropDown';
 import ThemeToggle from '../ui/ThemeToggle';
+import InstallAppButton from '../ui/InstallAppButton';
 
 export default function Topbar({ onOpenMenu }) {
   const navigate = useNavigate();
@@ -39,9 +40,10 @@ export default function Topbar({ onOpenMenu }) {
         </form>
       </div>
       <div className="topbar-actions">
+        <InstallAppButton />
         <ThemeToggle />
         <LanguageDropDown />
-        <button type="button" className="topbar-icon-btn" aria-label="Notifications" title={t('notifications')}>
+        <button type="button" className="topbar-icon-btn d-none d-md-inline-flex" aria-label="Notifications" title={t('notifications')}>
           <FontAwesomeIcon icon={faBell} />
         </button>
         <ProfileDropDown />

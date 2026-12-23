@@ -13,6 +13,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 import RecurringModal from '../../components/Modals/RecurringModal';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import {
@@ -157,7 +158,7 @@ export default function RecurringPage() {
   };
 
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -167,27 +168,31 @@ export default function RecurringPage() {
                 <p className="text-muted mb-0">{t('recurring_subtitle')}</p>
               </div>
               <div className="d-flex flex-wrap gap-2 align-items-center">
-                <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
-                  <FontAwesomeIcon icon={faChevronLeft} />
-                </Button>
-                <input
-                  type="month"
-                  className="form-control"
-                  style={{ maxWidth: 160 }}
-                  value={selectedMonth}
-                  onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                />
-                <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
-                  <FontAwesomeIcon icon={faChevronRight} />
-                </Button>
-                <Button color="success" outline onClick={() => openNew('income')}>
-                  <FontAwesomeIcon icon={faPlus} className="me-2" />
-                  {t('recurring_new_income')}
-                </Button>
-                <Button color="primary" className="btn-custom" onClick={() => openNew('expense')}>
-                  <FontAwesomeIcon icon={faPlus} className="me-2" />
-                  {t('recurring_new_expense')}
-                </Button>
+                <div className="d-flex align-items-center gap-2">
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                    <FontAwesomeIcon icon={faChevronLeft} />
+                  </Button>
+                  <input
+                    type="month"
+                    className="form-control"
+                    style={{ maxWidth: 160 }}
+                    value={selectedMonth}
+                    onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                  />
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                    <FontAwesomeIcon icon={faChevronRight} />
+                  </Button>
+                </div>
+                <div className="header-actions d-none d-md-flex flex-wrap gap-2">
+                  <Button color="success" outline onClick={() => openNew('income')}>
+                    <FontAwesomeIcon icon={faPlus} className="me-2" />
+                    {t('recurring_new_income')}
+                  </Button>
+                  <Button color="primary" className="btn-custom" onClick={() => openNew('expense')}>
+                    <FontAwesomeIcon icon={faPlus} className="me-2" />
+                    {t('recurring_new_expense')}
+                  </Button>
+                </div>
               </div>
             </CardBody>
           </Card>
@@ -282,6 +287,12 @@ export default function RecurringPage() {
         </Col>
       </Row>
 
+      <FloatingActionMenu
+        items={[
+          { key: 'income', label: t('recurring_new_income'), icon: faArrowTrendUp, onClick: () => openNew('income') },
+          { key: 'expense', label: t('recurring_new_expense'), icon: faArrowTrendDown, onClick: () => openNew('expense') },
+        ]}
+      />
       <RecurringModal
         isOpen={modalOpen}
         toggle={() => setModalOpen(false)}

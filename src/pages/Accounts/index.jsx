@@ -16,6 +16,7 @@ import { computeAccountBalances, formatMoney } from '../../helpers/finance';
 import { dictionary } from '../../helpers/dictionary';
 import AccountModal from '../../components/Modals/AccountModal';
 import TransferModal from '../../components/Modals/TransferModal';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 
 export default function AccountsPage() {
   const dispatch = useDispatch();
@@ -77,7 +78,7 @@ export default function AccountsPage() {
   };
 
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -86,7 +87,7 @@ export default function AccountsPage() {
                 <h1 className="display-6 fw-bold text-primary mb-1">{t('accounts_title')}</h1>
                 <p className="text-muted mb-0">{t('accounts_subtitle')}</p>
               </div>
-              <div className="d-flex gap-2">
+              <div className="header-actions d-none d-md-flex gap-2">
                 <Button color="secondary" outline onClick={() => openTransfer()}>
                   <FontAwesomeIcon icon={faArrowRightArrowLeft} className="me-2" />
                   {t('transfer_title')}
@@ -212,6 +213,12 @@ export default function AccountsPage() {
         })}
       </Row>
 
+      <FloatingActionMenu
+        items={[
+          { key: 'account', label: t('account_new'), icon: faPlus, onClick: openNewAccount },
+          { key: 'transfer', label: t('transfer_title'), icon: faArrowRightArrowLeft, onClick: () => openTransfer() },
+        ]}
+      />
       <AccountModal isOpen={accountModalOpen} toggle={() => setAccountModalOpen(false)} data={editingAccount} />
       <TransferModal
         isOpen={transferOpen}

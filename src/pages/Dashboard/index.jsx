@@ -18,6 +18,9 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { Bar, Doughnut } from 'react-chartjs-2';
 
 import { useThemeMode, getChartTheme } from '../../helpers/theme';
+import TransactionModal from '../../components/Modals/TransactionModal';
+import TransferModal from '../../components/Modals/TransferModal';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
@@ -46,6 +49,8 @@ export default function Dashboard() {
   const { profile } = useSelector((state) => state.profile.value);
 
   const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const [transactionModalOpen, setTransactionModalOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -217,7 +222,7 @@ export default function Dashboard() {
   };
 
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -227,27 +232,31 @@ export default function Dashboard() {
                 <p className="text-muted mb-0 text-capitalize">{monthLabel(selectedMonth, locale)}</p>
               </div>
               <div className="d-flex flex-wrap align-items-center gap-2">
-                <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
-                  <FontAwesomeIcon icon={faChevronLeft} />
-                </Button>
-                <input
-                  type="month"
-                  className="form-control"
-                  style={{ maxWidth: 170 }}
-                  value={selectedMonth}
-                  onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                />
-                <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
-                  <FontAwesomeIcon icon={faChevronRight} />
-                </Button>
-                <Button color="primary" className="btn-custom" onClick={() => navigate('/transactions')}>
-                  <FontAwesomeIcon icon={faPlus} className="me-2" />
-                  {t('transaction_new')}
-                </Button>
-                <Button color="secondary" outline onClick={() => navigate('/accounts')}>
-                  <FontAwesomeIcon icon={faArrowRightArrowLeft} className="me-2" />
-                  {t('transfer_title')}
-                </Button>
+                <div className="d-flex align-items-center gap-2">
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                    <FontAwesomeIcon icon={faChevronLeft} />
+                  </Button>
+                  <input
+                    type="month"
+                    className="form-control"
+                    style={{ maxWidth: 170 }}
+                    value={selectedMonth}
+                    onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                  />
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                    <FontAwesomeIcon icon={faChevronRight} />
+                  </Button>
+                </div>
+                <div className="header-actions d-none d-md-flex flex-wrap gap-2">
+                  <Button color="primary" className="btn-custom" onClick={() => setTransactionModalOpen(true)}>
+                    <FontAwesomeIcon icon={faPlus} className="me-2" />
+                    {t('transaction_new')}
+                  </Button>
+                  <Button color="secondary" outline onClick={() => setTransferModalOpen(true)}>
+                    <FontAwesomeIcon icon={faArrowRightArrowLeft} className="me-2" />
+                    {t('transfer_title')}
+                  </Button>
+                </div>
               </div>
             </CardBody>
           </Card>
@@ -638,6 +647,23 @@ export default function Dashboard() {
           </Card>
         </Col>
       </Row>
+
+      <FloatingActionMenu
+        items={[
+          { key: 'transaction', label: t('transaction_new'), icon: faPlus, onClick: () => setTransactionModalOpen(true) },
+          { key: 'transfer', label: t('transfer_title'), icon: faArrowRightArrowLeft, onClick: () => setTransferModalOpen(true) },
+        ]}
+      />
+      <TransactionModal
+        isOpen={transactionModalOpen}
+        toggle={() => setTransactionModalOpen(false)}
+        defaultType="expense"
+      />
+      <TransferModal
+        isOpen={transferModalOpen}
+        toggle={() => setTransferModalOpen(false)}
+        accounts={accounts}
+      />
     </Container>
   );
 }

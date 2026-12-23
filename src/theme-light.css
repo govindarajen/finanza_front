@@ -478,3 +478,18 @@ html[data-theme="light"] .upcoming-day { color: #1D4ED8; }
 html[data-theme="light"] .upcoming-type-icon.income { color: #4D7C0F; background: rgba(101,163,13,.12); border-color: rgba(101,163,13,.28); }
 html[data-theme="light"] .upcoming-type-icon.expense { color: #BE123C; background: rgba(225,29,72,.10); border-color: rgba(225,29,72,.28); }
 html[data-theme="light"] .upcoming-type-icon.transfer { color: #1D4ED8; background: rgba(37,99,235,.10); border-color: rgba(37,99,235,.28); }
+
+html[data-theme="light"] .authLinkBtn { color: #2563EB; }
+html[data-theme="light"] .authLinkBtn:hover { color: #4D7C0F; }
+
+html[data-theme="light"] .installAppBtn {
+    background: rgba(101, 163, 13, 0.10);
+    border-color: rgba(101, 163, 13, 0.35);
+    color: #4D7C0F;
+}
+
+html[data-theme="light"] .installAppBtn:hover {
+    background: rgba(101, 163, 13, 0.18);
+    border-color: #65A30D;
+    color: #3F6212;
+}
