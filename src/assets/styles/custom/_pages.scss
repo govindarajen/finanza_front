@@ -1,0 +1,682 @@
+@use '../main.scss' as main;
+@use './_components';
+
+
+/* ----------------------------------------------------- */
+#authenticationPage {
+
+    .authSideBanner {
+        background: linear-gradient(135deg, main.$primaryColor 0%, main.$primaryLightColor 100%);
+    }
+
+    .bannerTitle {
+        font-size: 64px;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        font-weight: 700;
+    }
+}
+
+/* ----------------------------------------------------- */
+
+
+.title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: main.$primaryColor;
+    letter-spacing: -0.5px;
+    animation: fadeInDown 0.5s ease;
+    padding: 0.5rem 0;
+
+    @media (max-width: 768px) {
+        font-size: 1.5rem;
+    }
+
+    .insideTitle {
+        display: inline-block;
+        min-width: 50px;
+        border-radius: main.$borderRadius;
+        background-color: main.$secondaryColor;
+        text-align: center;
+        color: main.$darkGray;
+        font-weight: 500;
+        margin-left: 0.5rem;
+    }
+}
+
+
+/* ----------------------------------------------------- */
+
+.indexPage {
+    box-sizing: border-box !important;
+
+    background-color: main.$primaryLightColor;
+
+    .welcomeContainer {
+        color: main.$lightAbleGray;
+
+        .webName {
+            color: main.$secondaryColor;
+        }
+    }
+
+    .featuresContainer {
+
+        background-color: main.$secondaryColor;
+
+
+        .featureCard {
+            border-radius: main.$borderRadius !important;
+            box-shadow: main.$boxShadowAble !important;
+        }
+    }
+
+    .contactUsContainer {
+        background-color: main.$primaryLightColor;
+        color: main.$white;
+
+        .contactUsBtn {
+            width: 200px;
+        }
+    }
+
+    .legalsContainer {
+        color: main.$darkAbleGray !important;
+    }
+
+    .footer {
+        background-color: main.$primaryLightColor;
+    }
+
+}
+
+.statsCard {
+    background: linear-gradient(135deg, main.$primaryColor 0%, main.$primaryLightColor 100%);
+    border: none !important;
+    border-radius: main.$borderRadius !important;
+
+    h5 {
+        color: main.$white;
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        animation: fadeIn 0.6s ease;
+
+        &:last-child {
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 768px) {
+            font-size: 0.9rem;
+        }
+
+        .highlight {
+            color: main.$secondaryColor;
+            font-weight: 700;
+        }
+    }
+}
+
+/* ------------------------------ Customers Page Modern Styles */
+
+
+.customersPage {
+    overflow-x: hidden;
+
+    .filterSection {
+        animation: fadeInUp 0.5s ease;
+        max-width: 100%;
+        position: relative;
+        z-index: 50;
+
+        .filterControl {
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 50;
+
+            &:focus-within {
+                transform: translateY(-2px);
+                z-index: 100;
+            }
+        }
+    }
+
+    .customersGridCard {
+        animation: fadeInUp 0.6s ease;
+        position: relative;
+        z-index: 1;
+
+        .customerCard {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid main.$darkAbleGray;
+            position: relative;
+            z-index: 1;
+
+            &:hover {
+                transform: translateY(-8px);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+                border-color: main.$primaryLightColor;
+
+                .customerIconContainer {
+                    background: linear-gradient(135deg, main.$primaryColor 0%, main.$primaryLightColor 100%);
+                    transform: scale(1.1);
+
+                    .customerIcon {
+                        color: main.$white;
+                    }
+                }
+            }
+
+            .customerCardBody {
+                padding: 1.5rem;
+            }
+
+            .customerIconContainer {
+                width: 64px;
+                height: 64px;
+                border-radius: 50%;
+                background-color: main.$lightAbleGray;
+                margin-bottom: 1rem;
+                transition: all 0.3s ease;
+
+                .customerIcon {
+                    font-size: 1.8rem;
+                    color: main.$primaryColor;
+                    transition: all 0.3s ease;
+                }
+            }
+
+            .name {
+                font-size: 1.25rem;
+                font-weight: 700;
+                color: main.$primaryColor;
+                margin-bottom: 0.75rem;
+                text-align: center;
+            }
+
+            .label {
+                font-size: 0.875rem;
+                color: main.$darkGray;
+                margin-bottom: 0.5rem;
+                text-align: center;
+
+                .value {
+                    font-weight: 600;
+                    color: main.$black;
+                }
+            }
+
+            .statBox {
+                transition: all 0.3s ease;
+                border: 1px solid transparent;
+
+                &:hover {
+                    border-color: main.$primaryColor;
+                    transform: scale(1.05);
+
+                    h6 {
+                        color: main.$primaryColor;
+                        font-weight: 700;
+                    }
+                }
+
+                small {
+                    font-size: 0.75rem;
+                }
+
+                h6 {
+                    font-weight: 600;
+                    color: main.$primaryColor;
+                    transition: all 0.3s ease;
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------ Customer Detail Page Modern Styles */
+.customerDetailPage {
+    max-width: 100%;
+    overflow-x: hidden;
+    animation: fadeIn 0.5s ease;
+
+    .eventsContainer {
+        min-height: 0;
+    }
+
+    .customerInfoCard {
+        background-color: main.$secondaryColor;
+        animation: fadeInDown 0.5s ease;
+        border: 1px solid main.$darkAbleGray;
+        border-radius: main.$borderRadius !important;
+
+
+        .customerName {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: main.$primaryColor;
+            letter-spacing: -0.5px;
+        }
+
+        .customerInfo {
+            font-size: 0.95rem;
+            color: main.$darkGray;
+
+            .infoLabel {
+                font-weight: 600;
+                color: main.$primaryColor;
+                margin-right: 0.5rem;
+            }
+
+            .infoValue {
+                color: main.$black;
+                font-weight: 500;
+            }
+        }
+
+        .customerMoreInfo {
+            border-radius: 10px;
+            border: 1px solid main.$darkAbleGray;
+            transition: all 0.3s ease;
+            background-color: main.$lightGray;
+
+            &:hover {
+                border-color: main.$primaryLightColor;
+            }
+        }
+    }
+
+    .eventsCard {
+        animation: fadeInUp 0.6s ease;
+
+        .eventsListContainer {
+            min-height: 0;
+
+            .eventItem {
+                background: main.$lightAbleGray;
+                border: 1px solid main.$darkAbleGray;
+                transition: all 0.3s ease;
+                cursor: pointer;
+
+                &:hover {
+                    background: main.$lightGray;
+                    border-color: main.$primaryLightColor;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+                }
+
+                &.editing {
+                    background: rgba(2, 120, 184, 0.05);
+                    border-color: main.$primaryLightColor;
+                    box-shadow: 0 0 0 3px rgba(2, 120, 184, 0.1);
+
+                    .eventTitle {
+                        color: main.$primaryLightColor;
+                    }
+                }
+
+                .eventTitle {
+                    color: main.$primaryColor;
+                    font-size: 1.1rem;
+                    transition: all 0.3s ease;
+                }
+
+                .eventDescription {
+                    border-radius: 8px;
+                    min-height: 232px;
+                    background-color: main.$white !important;
+
+                    &:focus {
+                        border-color: main.$primaryLightColor;
+                        box-shadow: 0 0 0 3px rgba(2, 120, 184, 0.1);
+                    }
+                }
+
+                .eventType {
+                    background-color: main.$secondaryColor;
+                    color: main.$white;
+                    font-weight: 600;
+                    padding: 0.35rem 0.75rem;
+                    border-radius: 20px;
+                    transition: all 0.3s ease;
+
+                    &:hover {
+                        background-color: main.$tertiaryColor;
+                        color: main.$white;
+                    }
+                }
+
+                .iconsBtn {
+                    font-size: 1.1rem;
+                    color: main.$primaryColor;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+
+                    &:hover {
+                        color: main.$tertiaryColor;
+                    }
+                }
+            }
+        }
+    }
+
+    .statsCard {
+        animation: fadeInUp 0.7s ease;
+        min-height: 350px;
+        max-height: 650px;
+
+        .statSection {
+            transition: all 0.3s ease;
+            padding: 0.5rem 0;
+
+
+            h6 {
+                font-size: 1rem;
+                letter-spacing: 0.5px;
+            }
+
+            .statBadge {
+                transition: all 0.3s ease;
+                border-radius: 8px;
+                background: main.$white;
+
+                &:hover {
+                    background: main.$secondaryColor;
+                    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+
+                    .badge {
+                        transform: scale(1.1);
+                    }
+                }
+
+                .small {
+                    font-size: 0.75rem;
+                    font-weight: 500;
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------ Quotes Page Modern Styles */
+.quotesPage {
+    min-height: 100vh;
+    max-width: 100vw;
+    overflow-x: hidden;
+
+    .title {
+        font-size: 2rem;
+        font-weight: 700;
+        color: main.$primaryColor;
+        letter-spacing: -0.5px;
+        animation: fadeInDown 0.5s ease;
+        padding: 0.5rem 0;
+
+        @media (max-width: 768px) {
+            font-size: 1.5rem;
+        }
+    }
+
+    .statsCard {
+        border: none !important;
+
+        h5 {
+            color: main.$white;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            animation: fadeIn 0.6s ease;
+
+            &:last-child {
+                margin-bottom: 0;
+            }
+
+            @media (max-width: 768px) {
+                font-size: 0.9rem;
+            }
+
+            .highlight {
+                color: main.$secondaryColor;
+                font-weight: 700;
+            }
+        }
+    }
+
+    .filterSection {
+        animation: fadeInUp 0.5s ease;
+        max-width: 100%;
+        position: relative;
+        z-index: 50;
+
+        .filterControl {
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 50;
+
+            &:focus-within {
+                transform: translateY(-2px);
+                z-index: 100;
+            }
+        }
+    }
+
+    .tableRow {
+        min-height: 0;
+    }
+
+    .tableCard {
+        animation: fadeInUp 0.6s ease;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 1;
+
+        .tableCardBody {
+            overflow: hidden;
+        }
+
+        .card-body {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+    }
+}
+
+#calendarPage {
+    .btnAddEvent {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+
+    }
+}
+
+
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* ------------------------------ Dashboard Modern Styles */
+.dashboard-page {
+    animation: fadeIn 0.5s ease;
+
+    .dashboard-header-card {
+        border-radius: main.$borderRadius !important;
+        border: 1px solid main.$darkAbleGray;
+        transition: all 0.3s ease;
+
+        .card-body {
+            padding: 1rem 1.25rem !important;
+        }
+
+        .display-5 {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-weight: 700;
+            font-size: 1.35rem;
+            margin-bottom: 0.15rem;
+
+            @media (min-width: 992px) {
+                font-size: 1.5rem;
+            }
+        }
+
+        .date-picker-wrapper {
+            .form-control {
+                border: 1px solid !important;
+                color: main.$primaryColor !important;
+                padding: 0.6rem;
+
+                &:focus {
+                    border-color: main.$secondaryColor !important;
+                }
+            }
+        }
+    }
+
+    .dashboard-card {
+        border: none !important;
+        border-radius: main.$borderRadius !important;
+        background: main.$lightAbleGray;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+        overflow: hidden;
+        border: 1px solid rgba(0, 0, 0, 0.02) !important;
+
+
+        .card-title {
+            color: main.$primaryColor;
+            font-weight: 700;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+
+            &:after {
+                content: '';
+                display: block;
+                width: 40px;
+                height: 3px;
+                background-color: main.$secondaryColor;
+                margin: 0.8rem auto 0;
+                border-radius: 2px;
+                opacity: 0.8;
+            }
+        }
+
+        .infoKPI {
+            color: main.$darkGray;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+
+        .kpi-footer {
+            h3 {
+                font-family: 'Segoe UI', sans-serif;
+                margin-bottom: 0;
+                font-size: 1.5rem;
+            }
+        }
+
+        .empty-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 200px;
+            background-color: rgba(main.$lightAbleGray, 0.5);
+            border-radius: main.$borderRadius;
+            width: 100%;
+            border: 2px dashed main.$darkAbleGray;
+
+            p {
+                margin: 0;
+                color: main.$darkGray;
+                font-weight: 600;
+                opacity: 0.7;
+            }
+        }
+    }
+
+    .btn-custom {
+        background-color: main.$secondaryColor !important;
+        border: none !important;
+        color: main.$primaryColor !important;
+        font-weight: 700;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+
+        &:hover {
+            background-color: main.$tertiaryColor !important;
+            color: main.$white !important;
+            box-shadow: 0 4px 8px rgba(255, 127, 80, 0.3);
+        }
+    }
+
+    .btn-icon {
+        background-color: main.$white !important;
+        color: main.$primaryColor !important;
+        border: 1px solid main.$lightAbleGray !important;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+
+        &:hover {
+            background-color: main.$primaryColor !important;
+            color: main.$white !important;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+    }
+
+    .chart-container {
+        position: relative;
+        width: 100%;
+        min-height: 250px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+
+        canvas {
+            max-width: 100%;
+            max-height: 300px;
+        }
+    }
+}

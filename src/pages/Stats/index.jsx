@@ -1,0 +1,533 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+import {
+  Container, Row, Col, Card, CardBody, Button,
+} from 'reactstrap';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faArrowTrendUp, faArrowTrendDown, faCoins, faPercent, faChartPie,
+  faChevronLeft, faChevronRight, faRepeat,
+} from '@fortawesome/free-solid-svg-icons';
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
+import ChartDataLabels from 'chartjs-plugin-datalabels';
+import { Bar, Doughnut } from 'react-chartjs-2';
+
+import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
+import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
+import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
+import { getAllRecurringRequest } from '../../redux/recurring/recurringReducer';
+import { getProfileRequest } from '../../redux/profile/profileReducer';
+import { useThemeMode, getChartTheme } from '../../helpers/theme';
+import {
+  computeMonthSummary, getMonthSeries, getCategoryTotals, getRecurringProjection,
+  filterTransactionsForStats, filterRecurringForStats,
+  formatMoney, monthShortLabel, monthLabel, prevMonth, todayMonth, pad2,
+} from '../../helpers/finance';
+
+ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
+
+export default function StatsPage() {
+  const dispatch = useDispatch();
+  const { t, i18n } = useTranslation();
+  const themeMode = useThemeMode();
+  const chartTheme = getChartTheme(themeMode);
+
+  const { categories } = useSelector((state) => state.categories.value);
+  const { accounts } = useSelector((state) => state.accounts.value);
+  const { transactions } = useSelector((state) => state.transactions.value);
+  const { recurring } = useSelector((state) => state.recurring.value);
+  const { profile } = useSelector((state) => state.profile.value);
+  const currency = profile?.currency || 'EUR';
+
+  const statsTransactions = useMemo(
+    () => filterTransactionsForStats(transactions, accounts),
+    [transactions, accounts]
+  );
+  const statsRecurring = useMemo(
+    () => filterRecurringForStats(recurring, accounts),
+    [recurring, accounts]
+  );
+  const locale = i18n.language || 'fr';
+
+  const now = new Date();
+  const currentYear = String(now.getFullYear());
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const [scope, setScope] = useState('year');
+  const [breakdownType, setBreakdownType] = useState('expense');
+
+  useEffect(() => {
+    dispatch(getProfileRequest());
+    dispatch(getAllAccountsRequest());
+    dispatch(getAllCategoriesRequest());
+    dispatch(getAllTransactionsRequest());
+    dispatch(getAllRecurringRequest());
+  }, [dispatch]);
+
+  const years = useMemo(() => {
+    const y = Number(currentYear);
+    return Array.from({ length: 9 }, (_, i) => String(y - 4 + i));
+  }, [currentYear]);
+
+  const months = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => `${selectedYear}-${pad2(i + 1)}`),
+    [selectedYear]
+  );
+
+  const monthlyRows = useMemo(
+    () => months.map((month) => computeMonthSummary(statsTransactions, month)),
+    [months, statsTransactions]
+  );
+
+  const yearTotals = useMemo(() => {
+    const income = monthlyRows.reduce((sum, row) => sum + row.income, 0);
+    const expenses = monthlyRows.reduce((sum, row) => sum + row.expenses, 0);
+    const leftover = income - expenses;
+    const savingsRate = income > 0 ? (leftover / income) * 100 : 0;
+    const avgLeftover = leftover / 12;
+    const bestRow = monthlyRows.reduce(
+      (best, row) => (!best || row.leftover > best.leftover ? row : best),
+      null
+    );
+    return { income, expenses, leftover, savingsRate, avgLeftover, bestRow };
+  }, [monthlyRows]);
+
+  const objective = Number(profile?.monthlyObjective) || 0;
+  const monthsWithActivity = monthlyRows.filter((row) => row.income > 0 || row.expenses > 0);
+  const monthsReached = objective > 0
+    ? monthsWithActivity.filter((row) => row.leftover >= objective).length
+    : 0;
+
+  const sixMonths = useMemo(
+    () => getMonthSeries(statsTransactions, selectedMonth, 6),
+    [statsTransactions, selectedMonth]
+  );
+  const sixTotals = useMemo(() => {
+    const income = sixMonths.reduce((sum, row) => sum + row.income, 0);
+    const expenses = sixMonths.reduce((sum, row) => sum + row.expenses, 0);
+    return { income, expenses, leftover: income - expenses };
+  }, [sixMonths]);
+
+  const categoryTotals = useMemo(
+    () => getCategoryTotals(statsTransactions, categories, scope === 'year'
+      ? { year: selectedYear, type: breakdownType }
+      : { month: selectedMonth, type: breakdownType }),
+    [statsTransactions, categories, scope, selectedYear, selectedMonth, breakdownType]
+  );
+
+  const projection = useMemo(
+    () => getRecurringProjection(statsRecurring, todayMonth(), 6),
+    [statsRecurring]
+  );
+  const projectionNet = projection.reduce((sum, row) => sum + row.net, 0);
+  const projectionIncome = projection.reduce((sum, row) => sum + row.income, 0);
+  const projectionExpenses = projection.reduce((sum, row) => sum + row.expenses, 0);
+
+  const barOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { color: chartTheme.legend, usePointStyle: true, boxWidth: 8, padding: 16 },
+      },
+      datalabels: { display: false },
+    },
+    scales: {
+      x: {
+        ticks: { color: chartTheme.ticks },
+        grid: { color: chartTheme.grid },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: chartTheme.ticks },
+        grid: { color: chartTheme.grid },
+      },
+    },
+  };
+
+  const annualData = {
+    labels: months.map((month) => monthShortLabel(month, locale)),
+    datasets: [
+      {
+        label: t('txType_income'),
+        data: monthlyRows.map((row) => row.income),
+        backgroundColor: chartTheme.income,
+        borderRadius: 6,
+      },
+      {
+        label: t('txType_expense'),
+        data: monthlyRows.map((row) => row.expenses),
+        backgroundColor: chartTheme.expense,
+        borderRadius: 6,
+      },
+      {
+        label: t('stats_colLeftover'),
+        data: monthlyRows.map((row) => row.leftover),
+        backgroundColor: chartTheme.leftover,
+        borderRadius: 6,
+      },
+    ],
+  };
+
+  const sixMonthsData = {
+    labels: sixMonths.map((row) => monthShortLabel(row.month, locale)),
+    datasets: [
+      {
+        label: t('txType_income'),
+        data: sixMonths.map((row) => row.income),
+        backgroundColor: chartTheme.income,
+        borderRadius: 6,
+      },
+      {
+        label: t('txType_expense'),
+        data: sixMonths.map((row) => row.expenses),
+        backgroundColor: chartTheme.expense,
+        borderRadius: 6,
+      },
+      {
+        label: t('stats_colLeftover'),
+        data: sixMonths.map((row) => row.leftover),
+        backgroundColor: chartTheme.leftover,
+        borderRadius: 6,
+      },
+    ],
+  };
+
+  const categoryData = {
+    labels: categoryTotals.map((item) => item.name),
+    datasets: [
+      {
+        data: categoryTotals.map((item) => item.amount),
+        backgroundColor: categoryTotals.map((item) => item.color),
+        borderColor: chartTheme.pieBorder,
+        borderWidth: 3,
+      },
+    ],
+  };
+
+  return (
+    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+      <Row className="mb-4">
+        <Col xs={12}>
+          <Card className="dashboard-header-card border-0 shadow-sm">
+            <CardBody className="d-flex flex-wrap justify-content-between align-items-center p-4 gap-3">
+              <div>
+                <h1 className="display-6 fw-bold text-primary mb-1">{t('stats_title')}</h1>
+                <p className="text-muted mb-0">{t('stats_subtitle')}</p>
+              </div>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <Button color="light" size="sm" onClick={() => setSelectedYear(String(Number(selectedYear) - 1))} aria-label={t('previousYear')}>
+                  <FontAwesomeIcon icon={faChevronLeft} />
+                </Button>
+                <select
+                  className="form-select"
+                  style={{ width: 120 }}
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                >
+                  {years.map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+                <Button color="light" size="sm" onClick={() => setSelectedYear(String(Number(selectedYear) + 1))} aria-label={t('nextYear')}>
+                  <FontAwesomeIcon icon={faChevronRight} />
+                </Button>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3">
+              <div className="d-flex justify-content-between align-items-start">
+                <span className="small text-muted">{t('stats_totalIncome')} {selectedYear}</span>
+                <FontAwesomeIcon icon={faArrowTrendUp} className="text-success" />
+              </div>
+              <div className="h4 fw-bold text-success mb-0 mt-2">{formatMoney(yearTotals.income, currency)}</div>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3">
+              <div className="d-flex justify-content-between align-items-start">
+                <span className="small text-muted">{t('stats_totalExpenses')} {selectedYear}</span>
+                <FontAwesomeIcon icon={faArrowTrendDown} className="text-danger" />
+              </div>
+              <div className="h4 fw-bold text-danger mb-0 mt-2">{formatMoney(yearTotals.expenses, currency)}</div>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3">
+              <div className="d-flex justify-content-between align-items-start">
+                <span className="small text-muted">{t('stats_totalLeftover')} {selectedYear}</span>
+                <FontAwesomeIcon icon={faCoins} className={yearTotals.leftover >= 0 ? 'text-success' : 'text-danger'} />
+              </div>
+              <div className={`h4 fw-bold mb-0 mt-2 ${yearTotals.leftover >= 0 ? 'text-success' : 'text-danger'}`}>
+                {formatMoney(yearTotals.leftover, currency)}
+              </div>
+              <small className="text-muted">{t('stats_avgMonthlyLeftover')}: {formatMoney(yearTotals.avgLeftover, currency)}</small>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3">
+              <div className="d-flex justify-content-between align-items-start">
+                <span className="small text-muted">{t('dashboard_savingsRate')}</span>
+                <FontAwesomeIcon icon={faPercent} className="text-primary" />
+              </div>
+              <div className="h4 fw-bold text-primary mb-0 mt-2">{yearTotals.savingsRate.toFixed(1)}%</div>
+              <small className="text-muted">
+                {objective > 0
+                  ? t('stats_monthsObjective', { count: monthsReached, total: monthsWithActivity.length || 0 })
+                  : t('dashboard_noObjective')}
+              </small>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col lg={8}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h5 className="fw-bold mb-0">{t('stats_annualChart')} {selectedYear}</h5>
+                {yearTotals.bestRow && (
+                  <small className="text-muted">
+                    {t('stats_bestMonth')}: <strong>{monthLabel(yearTotals.bestRow.month, locale)}</strong> ({formatMoney(yearTotals.bestRow.leftover, currency)})
+                  </small>
+                )}
+              </div>
+              <div style={{ height: 320 }}>
+                <Bar data={annualData} options={barOptions} />
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={4}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-4 d-flex flex-column">
+              <h5 className="fw-bold mb-2">{t('stats_categoryBreakdown')}</h5>
+              <div className="d-flex flex-wrap gap-1 mb-3">
+                <Button size="sm" color={scope === 'year' ? 'primary' : 'light'} onClick={() => setScope('year')}>
+                  {t('stats_scope_year')}
+                </Button>
+                <Button size="sm" color={scope === 'month' ? 'primary' : 'light'} onClick={() => setScope('month')}>
+                  {t('stats_scope_month')}
+                </Button>
+                <span className="mx-1" />
+                <Button size="sm" color={breakdownType === 'expense' ? 'danger' : 'light'} onClick={() => setBreakdownType('expense')}>
+                  {t('txType_expense')}
+                </Button>
+                <Button size="sm" color={breakdownType === 'income' ? 'success' : 'light'} onClick={() => setBreakdownType('income')}>
+                  {t('txType_income')}
+                </Button>
+              </div>
+              {scope === 'month' && (
+                <input
+                  type="month"
+                  className="form-control mb-3"
+                  value={selectedMonth}
+                  onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                />
+              )}
+              {categoryTotals.length > 0 ? (
+                <div style={{ height: 240 }}>
+                  <Doughnut
+                    data={categoryData}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      cutout: '62%',
+                      plugins: {
+                        legend: {
+                          position: 'bottom',
+                          labels: { color: chartTheme.legend, usePointStyle: true, boxWidth: 8, padding: 14 },
+                        },
+                        datalabels: { display: false },
+                      },
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="flex-grow-1 d-flex align-items-center justify-content-center text-muted">
+                  <span>{t('stats_noData')}</span>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col lg={7}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h5 className="fw-bold mb-0">{t('stats_6months')}</h5>
+                <div className="d-flex align-items-center gap-2">
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                    <FontAwesomeIcon icon={faChevronLeft} />
+                  </Button>
+                  <span className="fw-semibold text-capitalize">{monthLabel(selectedMonth, locale)}</span>
+                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                    <FontAwesomeIcon icon={faChevronRight} />
+                  </Button>
+                </div>
+              </div>
+              <div className="row g-2 mb-3 text-center">
+                <div className="col-4">
+                  <div className="p-2 rounded bg-light">
+                    <div className="small text-muted">{t('txType_income')}</div>
+                    <div className="fw-bold text-success">{formatMoney(sixTotals.income, currency)}</div>
+                  </div>
+                </div>
+                <div className="col-4">
+                  <div className="p-2 rounded bg-light">
+                    <div className="small text-muted">{t('txType_expense')}</div>
+                    <div className="fw-bold text-danger">{formatMoney(sixTotals.expenses, currency)}</div>
+                  </div>
+                </div>
+                <div className="col-4">
+                  <div className="p-2 rounded bg-light">
+                    <div className="small text-muted">{t('stats_totalLeftover')}</div>
+                    <div className={`fw-bold ${sixTotals.leftover >= 0 ? 'text-success' : 'text-danger'}`}>{formatMoney(sixTotals.leftover, currency)}</div>
+                  </div>
+                </div>
+              </div>
+              <div style={{ height: 260 }}>
+                <Bar data={sixMonthsData} options={barOptions} />
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={5}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-4 d-flex flex-column">
+              <h5 className="fw-bold mb-3">
+                <FontAwesomeIcon icon={faRepeat} className="me-2 text-primary" />
+                {t('stats_projection')}
+              </h5>
+              <p className="text-muted small">{t('stats_projectionText')}</p>
+              {projection.length > 0 && projection.some((row) => row.income > 0 || row.expenses > 0) ? (
+                <>
+                  <div className="d-flex justify-content-between small mb-2">
+                    <span className="text-muted">{t('recurring_fixedIncome')}</span>
+                    <span className="fw-semibold text-success">{formatMoney(projectionIncome, currency)}</span>
+                  </div>
+                  <div className="d-flex justify-content-between small mb-2">
+                    <span className="text-muted">{t('recurring_fixedExpenses')}</span>
+                    <span className="fw-semibold text-danger">{formatMoney(projectionExpenses, currency)}</span>
+                  </div>
+                  <div className="d-flex justify-content-between small mb-3">
+                    <span className="text-muted">{t('recurring_net')} / 6 {t('months')}</span>
+                    <span className={`fw-bold ${projectionNet >= 0 ? 'text-success' : 'text-danger'}`}>{formatMoney(projectionNet, currency)}</span>
+                  </div>
+                  <div className="table-responsive">
+                    <table className="table table-sm align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>{t('month')}</th>
+                          <th className="text-end">{t('recurring_fixedIncome')}</th>
+                          <th className="text-end">{t('recurring_fixedExpenses')}</th>
+                          <th className="text-end">{t('recurring_net')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {projection.map((row) => (
+                          <tr key={row.month}>
+                            <td className="text-capitalize">{monthShortLabel(row.month, locale)}</td>
+                            <td className="text-end text-success">{formatMoney(row.income, currency)}</td>
+                            <td className="text-end text-danger">{formatMoney(row.expenses, currency)}</td>
+                            <td className={`text-end fw-semibold ${row.net >= 0 ? 'text-success' : 'text-danger'}`}>{formatMoney(row.net, currency)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : (
+                <div className="flex-grow-1 d-flex align-items-center justify-content-center text-muted">
+                  <span>{t('stats_noRecurring')}</span>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3">
+        <Col xs={12}>
+          <Card className="dashboard-card border-0 shadow-sm">
+            <CardBody className="p-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <FontAwesomeIcon icon={faChartPie} className="text-primary" />
+                <h5 className="fw-bold mb-0">{t('stats_bilanTitle')} {selectedYear}</h5>
+              </div>
+              <div className="table-responsive">
+                <table className="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>{t('stats_colMonth')}</th>
+                      <th className="text-end">{t('stats_colIncome')}</th>
+                      <th className="text-end">{t('stats_colExpenses')}</th>
+                      <th className="text-end">{t('stats_colLeftover')}</th>
+                      <th className="text-end">{t('stats_colRate')}</th>
+                      <th className="text-end">{t('stats_colObjective')}</th>
+                      <th className="text-center">{t('stats_colStatus')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthlyRows.map((row) => {
+                      const hasActivity = row.income > 0 || row.expenses > 0;
+                      return (
+                        <tr key={row.month} className={row.month === todayMonth() ? 'table-light fw-semibold' : ''}>
+                          <td className="text-capitalize">{monthLabel(row.month, locale)}</td>
+                          <td className="text-end text-success">{formatMoney(row.income, currency)}</td>
+                          <td className="text-end text-danger">{formatMoney(row.expenses, currency)}</td>
+                          <td className={`text-end fw-semibold ${row.leftover >= 0 ? 'text-success' : 'text-danger'}`}>
+                            {formatMoney(row.leftover, currency)}
+                          </td>
+                          <td className="text-end">{hasActivity ? `${row.savingsRate.toFixed(1)}%` : '—'}</td>
+                          <td className="text-end">{objective > 0 ? formatMoney(objective, currency) : '—'}</td>
+                          <td className="text-center">
+                            {objective > 0 && hasActivity ? (
+                              row.leftover >= objective
+                                ? <span className="badge bg-success">{t('stats_statusReached')}</span>
+                                : <span className="badge bg-secondary">{t('stats_statusMissed')}</span>
+                            ) : (
+                              <span className="text-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="table-primary fw-bold">
+                      <td>{t('total')}</td>
+                      <td className="text-end text-success">{formatMoney(yearTotals.income, currency)}</td>
+                      <td className="text-end text-danger">{formatMoney(yearTotals.expenses, currency)}</td>
+                      <td className={`text-end ${yearTotals.leftover >= 0 ? 'text-success' : 'text-danger'}`}>
+                        {formatMoney(yearTotals.leftover, currency)}
+                      </td>
+                      <td className="text-end">{yearTotals.savingsRate.toFixed(1)}%</td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+}

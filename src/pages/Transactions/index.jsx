@@ -1,0 +1,333 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import moment from 'moment';
+import { toast } from 'react-toastify';
+import {
+  Container, Row, Col, Card, CardBody, Button, Input,
+} from 'reactstrap';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faPlus, faRepeat, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
+} from '@fortawesome/free-solid-svg-icons';
+
+import TableList from '../../components/ui/tables/TableList';
+import TransactionModal from '../../components/Modals/TransactionModal';
+import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
+import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
+import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
+import {
+  getAllRecurringRequest, applyRecurringRequest, clearRecurringApplied,
+} from '../../redux/recurring/recurringReducer';
+import { getProfileRequest } from '../../redux/profile/profileReducer';
+import { dictionary } from '../../helpers/dictionary';
+import { formatMoney, monthOf, todayMonth } from '../../helpers/finance';
+
+export default function TransactionsPage() {
+  const dispatch = useDispatch();
+  const { t } = useTranslation();
+
+  const { accounts } = useSelector((state) => state.accounts.value);
+  const { categories } = useSelector((state) => state.categories.value);
+  const { transactions } = useSelector((state) => state.transactions.value);
+  const { loading } = useSelector((state) => state.transactions);
+  const { applying, lastApplied } = useSelector((state) => state.recurring);
+  const { profile } = useSelector((state) => state.profile.value);
+  const currency = profile?.currency || 'EUR';
+
+  const [searchParams] = useSearchParams();
+  const searchParam = searchParams.get('search') || '';
+
+  const [monthFilter, setMonthFilter] = useState(todayMonth());
+  const [accountFilter, setAccountFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [search, setSearch] = useState(searchParam);
+
+  useEffect(() => {
+    setSearch(searchParam);
+  }, [searchParam]);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState(null);
+  const [defaultType, setDefaultType] = useState('expense');
+
+  useEffect(() => {
+    dispatch(getProfileRequest());
+    dispatch(getAllAccountsRequest());
+    dispatch(getAllCategoriesRequest());
+    dispatch(getAllTransactionsRequest());
+    dispatch(getAllRecurringRequest());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!lastApplied) return;
+    toast.success(t('recurring_appliedCount', { count: lastApplied.created }));
+    dispatch(clearRecurringApplied());
+  }, [lastApplied, dispatch, t]);
+
+  const accountName = (id) => accounts.find((account) => account._id === id)?.name || t('noneAccount');
+  const categoryName = (id) => categories.find((category) => category._id === id)?.name || t('noneCategory');
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return transactions
+      .filter((tx) => {
+        if (monthFilter && monthOf(tx.date) !== monthFilter) return false;
+        if (accountFilter !== 'all' && tx.accountId !== accountFilter && tx.toAccountId !== accountFilter) return false;
+        if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+        if (categoryFilter !== 'all' && tx.categoryId !== categoryFilter) return false;
+        if (query) {
+          const haystack = `${tx.label || ''} ${tx.note || ''}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const byDate = String(b.date || '').localeCompare(String(a.date || ''));
+        if (byDate !== 0) return byDate;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+  }, [transactions, monthFilter, accountFilter, typeFilter, categoryFilter, search]);
+
+  const summary = useMemo(() => {
+    let income = 0;
+    let expenses = 0;
+    let transfers = 0;
+    filtered.forEach((tx) => {
+      const amount = Number(tx.amount) || 0;
+      if (tx.type === 'income') income += amount;
+      else if (tx.type === 'expense') expenses += amount;
+      else if (tx.type === 'transfer') transfers += amount;
+    });
+    return { income, expenses, transfers, net: income - expenses };
+  }, [filtered]);
+
+  const columns = [
+    { label: t('date'), field: 'dateLabel' },
+    {
+      label: t('label'),
+      field: 'label',
+      render: (row) => (
+        <span className="fw-semibold">
+          {row.label}
+          {row.recurringId && (
+            <span className="badge bg-light text-muted ms-2" title={t('transaction_recurringBadge')}>
+              <FontAwesomeIcon icon={faRepeat} />
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      label: t('type'),
+      field: 'typeLabel',
+      render: (row) => (
+        <span className={`badge ${row.type === 'income' ? 'bg-success' : row.type === 'expense' ? 'bg-danger' : 'bg-primary'}`}>
+          {row.typeLabel}
+        </span>
+      ),
+    },
+    { label: t('category'), field: 'categoryName' },
+    { label: t('account'), field: 'accountLabel' },
+    {
+      label: t('amount'),
+      field: 'amountLabel',
+      render: (row) => (
+        <span className={`fw-bold ${row.type === 'income' ? 'text-success' : row.type === 'expense' ? 'text-danger' : 'text-primary'}`}>
+          {row.type === 'income' ? '+' : row.type === 'expense' ? '-' : ''}{row.amountLabel}
+        </span>
+      ),
+    },
+  ];
+
+  const tableData = useMemo(() => filtered.map((tx) => ({
+    ...tx,
+    dateLabel: moment(tx.date).format('DD/MM/YYYY'),
+    typeLabel: t(`txType_${tx.type}`),
+    categoryName: tx.type === 'transfer' ? t('txType_transfer') : categoryName(tx.categoryId),
+    accountLabel: tx.type === 'transfer'
+      ? `${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}`
+      : accountName(tx.accountId),
+    amountLabel: formatMoney(tx.amount, currency),
+  })), [filtered, accounts, categories, currency, t]);
+
+  const openNew = (type) => {
+    setEditingTransaction(null);
+    setDefaultType(type);
+    setModalOpen(true);
+  };
+
+  const openEdit = (row) => {
+    setEditingTransaction(row);
+    setDefaultType(row.type);
+    setModalOpen(true);
+  };
+
+  const handleApplyRecurring = () => {
+    if (!monthFilter) {
+      toast.warning(t('recurring_applyNoMonth'));
+      return;
+    }
+    dispatch(applyRecurringRequest({ month: monthFilter }));
+  };
+
+  return (
+    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+      <Row className="mb-4">
+        <Col xs={12}>
+          <Card className="dashboard-header-card border-0 shadow-sm">
+            <CardBody className="d-flex flex-wrap justify-content-between align-items-center p-4 gap-3">
+              <div>
+                <h1 className="display-6 fw-bold text-primary mb-1">{t('transactions_title')}</h1>
+                <p className="text-muted mb-0">{t('transactions_subtitle')}</p>
+              </div>
+              <div className="d-flex flex-wrap gap-2">
+                <Button color="secondary" outline onClick={handleApplyRecurring} disabled={applying}>
+                  <FontAwesomeIcon icon={faRepeat} className="me-2" />
+                  {t('transactions_applyRecurring')}
+                </Button>
+                <Button color="success" outline onClick={() => openNew('income')}>
+                  <FontAwesomeIcon icon={faPlus} className="me-2" />
+                  {t('txType_income')}
+                </Button>
+                <Button color="primary" className="btn-custom" onClick={() => openNew('expense')}>
+                  <FontAwesomeIcon icon={faPlus} className="me-2" />
+                  {t('transaction_new')}
+                </Button>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3 d-flex justify-content-between align-items-center">
+              <div>
+                <div className="small text-muted">{t('dashboard_monthIncome')}</div>
+                <div className="h5 fw-bold mb-0 text-success">{formatMoney(summary.income, currency)}</div>
+              </div>
+              <FontAwesomeIcon icon={faArrowTrendUp} size="2x" className="text-success opacity-75" />
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3 d-flex justify-content-between align-items-center">
+              <div>
+                <div className="small text-muted">{t('dashboard_monthExpenses')}</div>
+                <div className="h5 fw-bold mb-0 text-danger">{formatMoney(summary.expenses, currency)}</div>
+              </div>
+              <FontAwesomeIcon icon={faArrowTrendDown} size="2x" className="text-danger opacity-75" />
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3 d-flex justify-content-between align-items-center">
+              <div>
+                <div className="small text-muted">{t('transactions_netShort')}</div>
+                <div className={`h5 fw-bold mb-0 ${summary.net >= 0 ? 'text-success' : 'text-danger'}`}>
+                  {formatMoney(summary.net, currency)}
+                </div>
+              </div>
+              <FontAwesomeIcon icon={faScaleBalanced} size="2x" className="text-primary opacity-75" />
+            </CardBody>
+          </Card>
+        </Col>
+        <Col lg={3} md={6} xs={6}>
+          <Card className="dashboard-card border-0 shadow-sm h-100">
+            <CardBody className="p-3 d-flex justify-content-between align-items-center">
+              <div>
+                <div className="small text-muted">{t('transactions_count')}</div>
+                <div className="h5 fw-bold mb-0">{filtered.length}</div>
+              </div>
+              <FontAwesomeIcon icon={faRepeat} size="2x" className="text-info opacity-75" />
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="mb-3">
+        <Col xs={12}>
+          <Card className="border-0 shadow-sm">
+            <CardBody className="p-3">
+              <Row className="g-2 align-items-end">
+                <Col lg={2} md={4} xs={6}>
+                  <label className="form-label small text-muted mb-1">{t('month')}</label>
+                  <div className="d-flex gap-1">
+                    <Input type="month" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} />
+                    <Button size="sm" color="light" onClick={() => setMonthFilter('')} title={t('transactions_filterAllMonths')}>
+                      {t('all')}
+                    </Button>
+                  </div>
+                </Col>
+                <Col lg={2} md={4} xs={6}>
+                  <label className="form-label small text-muted mb-1">{t('account')}</label>
+                  <Input type="select" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
+                    <option value="all">{t('all')}</option>
+                    {accounts.map((account) => (
+                      <option key={account._id} value={account._id}>{account.name}</option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col lg={2} md={4} xs={6}>
+                  <label className="form-label small text-muted mb-1">{t('type')}</label>
+                  <Input type="select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                    <option value="all">{t('all')}</option>
+                    {dictionary.transactionTypes.map((item) => (
+                      <option key={item.value} value={item.value}>{t(item.labelKey)}</option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col lg={2} md={4} xs={6}>
+                  <label className="form-label small text-muted mb-1">{t('category')}</label>
+                  <Input type="select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                    <option value="all">{t('all')}</option>
+                    {categories.map((category) => (
+                      <option key={category._id} value={category._id}>{category.name}</option>
+                    ))}
+                  </Input>
+                </Col>
+                <Col lg={4} md={8} xs={12}>
+                  <label className="form-label small text-muted mb-1">{t('search')}</label>
+                  <Input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={t('transactions_searchPlaceholder')}
+                  />
+                </Col>
+              </Row>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row>
+        <Col xs={12}>
+          <Card className="border-0 shadow-sm">
+            <CardBody className="p-0">
+              <TableList
+                data={tableData}
+                columns={columns}
+                onRowClick={openEdit}
+                emptyText={loading ? t('loading') : t('transactions_empty')}
+              />
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <TransactionModal
+        isOpen={modalOpen}
+        toggle={() => setModalOpen(false)}
+        data={editingTransaction}
+        defaultType={defaultType}
+      />
+    </Container>
+  );
+}

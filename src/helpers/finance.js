@@ -1,0 +1,320 @@
+import moment from 'moment';
+
+export const pad2 = (n) => String(n).padStart(2, '0');
+
+export const monthOf = (date) => String(date || '').slice(0, 7);
+
+export const todayStr = () => moment().format('YYYY-MM-DD');
+
+export const todayMonth = () => moment().format('YYYY-MM');
+
+export const prevMonth = (monthKey, delta = 1) => {
+  const [y, m] = String(monthKey).split('-').map(Number);
+  const d = new Date(Date.UTC(y, (m - 1) - delta, 1));
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
+};
+
+export const monthLabel = (monthKey, locale = 'fr') => {
+  if (!monthKey) return '';
+  const m = moment(`${monthKey}-01`);
+  if (locale && locale.startsWith('en')) m.locale('en');
+  return m.format('MMMM YYYY');
+};
+
+export const monthShortLabel = (monthKey, locale = 'fr') => {
+  if (!monthKey) return '';
+  const m = moment(`${monthKey}-01`);
+  if (locale && locale.startsWith('en')) m.locale('en');
+  return m.format('MMM YY');
+};
+
+export const daysInMonth = (year, monthNum) => new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+
+export const formatMoney = (amount, currency = 'EUR') => {
+  const n = Number(amount) || 0;
+  try {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency || 'EUR' }).format(n);
+  } catch (e) {
+    return `${n.toFixed(2)} €`;
+  }
+};
+
+export const formatNumber = (amount, decimals = 2) => {
+  const n = Number(amount) || 0;
+  return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
+};
+
+function diffDaysUTC(a, b) {
+  const [ay, am, ad] = a.split('-').map(Number);
+  const [by, bm, bd] = b.split('-').map(Number);
+  return Math.round((Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)) / 86400000);
+}
+
+/**
+ * Return YYYY-MM-DD occurrence dates of a recurring rule inside a month.
+ * Mirrors the backend implementation in generics/finance.js.
+ */
+export function occurrencesInMonth(rule, month) {
+  if (!rule || !/^\d{4}-\d{2}$/.test(String(month || ''))) return [];
+  const year = Number(month.slice(0, 4));
+  const monthNum = Number(month.slice(5, 7));
+  const dim = daysInMonth(year, monthNum);
+  const start = rule.startDate ? String(rule.startDate).slice(0, 10) : null;
+  const end = rule.endDate ? String(rule.endDate).slice(0, 10) : null;
+  const freq = rule.frequency || 'monthly';
+  const result = [];
+
+  const push = (date) => {
+    if (start && date < start) return;
+    if (end && date > end) return;
+    result.push(date);
+  };
+
+  if (freq === 'monthly') {
+    const day = Math.min(Math.max(Number(rule.dayOfMonth) || 1, 1), dim);
+    push(`${month}-${pad2(day)}`);
+  } else if (freq === 'yearly') {
+    const startMonth = start ? Number(start.slice(5, 7)) : null;
+    const ruleMonth = Number(rule.monthOfYear) || startMonth || 1;
+    if (ruleMonth === monthNum) {
+      const day = Math.min(Math.max(Number(rule.dayOfMonth) || 1, 1), dim);
+      push(`${month}-${pad2(day)}`);
+    }
+  } else if (freq === 'weekly') {
+    if (!start) return [];
+    for (let day = 1; day <= dim; day += 1) {
+      const date = `${month}-${pad2(day)}`;
+      const diff = diffDaysUTC(date, start);
+      if (diff >= 0 && diff % 7 === 0) push(date);
+    }
+  }
+
+  return result;
+}
+
+export function isAccountIncludedInStats(account) {
+  return account?.includeInStats !== false;
+}
+
+export function getExcludedAccountIds(accounts = []) {
+  return new Set(
+    accounts.filter((account) => account && account.includeInStats === false).map((account) => account._id)
+  );
+}
+
+/** Remove transactions linked to accounts excluded from statistics. */
+export function filterTransactionsForStats(transactions = [], accounts = []) {
+  const excluded = getExcludedAccountIds(accounts);
+  if (excluded.size === 0) return transactions;
+  return transactions.filter((tx) => (
+    !excluded.has(tx.accountId) && !(tx.toAccountId && excluded.has(tx.toAccountId))
+  ));
+}
+
+/** Remove recurring rules linked to accounts excluded from statistics. */
+export function filterRecurringForStats(recurring = [], accounts = []) {
+  const excluded = getExcludedAccountIds(accounts);
+  if (excluded.size === 0) return recurring;
+  return recurring.filter((rule) => !excluded.has(rule.accountId));
+}
+
+/** Compute the current balance of each account from transactions. */
+export function computeAccountBalances(accounts = [], transactions = []) {
+  const balances = {};
+  accounts.forEach((account) => {
+    balances[account._id] = Number(account.initialBalance) || 0;
+  });
+
+  transactions.forEach((tx) => {
+    const amount = Number(tx.amount) || 0;
+    const fromId = String(tx.accountId || '');
+    const toId = tx.toAccountId ? String(tx.toAccountId) : null;
+
+    if (tx.type === 'income') {
+      if (balances[fromId] !== undefined) balances[fromId] += amount;
+    } else if (tx.type === 'expense') {
+      if (balances[fromId] !== undefined) balances[fromId] -= amount;
+    } else if (tx.type === 'transfer') {
+      if (balances[fromId] !== undefined) balances[fromId] -= amount;
+      if (toId && balances[toId] !== undefined) balances[toId] += amount;
+    }
+  });
+
+  return balances;
+}
+
+/** Income / expenses / leftover for one YYYY-MM month. */
+export function computeMonthSummary(transactions = [], month) {
+  let income = 0;
+  let expenses = 0;
+  let count = 0;
+
+  transactions.forEach((tx) => {
+    if (monthOf(tx.date) !== month) return;
+    if (tx.type !== 'income' && tx.type !== 'expense') return;
+    const amount = Number(tx.amount) || 0;
+    if (tx.type === 'income') income += amount;
+    else expenses += amount;
+    count += 1;
+  });
+
+  const leftover = income - expenses;
+  const savingsRate = income > 0 ? (leftover / income) * 100 : 0;
+  return { month, income, expenses, leftover, savingsRate, count };
+}
+
+/** Series of {month, label, income, expenses, leftover, savingsRate} ending at endMonth. */
+export function getMonthSeries(transactions = [], endMonth, count = 6) {
+  const months = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    months.push(prevMonth(endMonth, i));
+  }
+  return months.map((month) => computeMonthSummary(transactions, month));
+}
+
+/** Expense/income totals grouped by category for a month or a year. */
+export function getCategoryTotals(transactions = [], categories = [], { month = null, year = null, type = 'expense' } = {}) {
+  const totals = {};
+  transactions.forEach((tx) => {
+    if (tx.type !== type) return;
+    if (month && monthOf(tx.date) !== month) return;
+    if (!month && year && String(tx.date || '').slice(0, 4) !== String(year)) return;
+    const key = tx.categoryId ? String(tx.categoryId) : 'none';
+    totals[key] = (totals[key] || 0) + (Number(tx.amount) || 0);
+  });
+
+  return Object.entries(totals)
+    .map(([categoryId, amount]) => {
+      const category = categories.find((c) => String(c._id) === categoryId);
+      return {
+        categoryId: categoryId === 'none' ? null : categoryId,
+        name: category?.name || 'Sans catégorie',
+        color: category?.color || '#95a5a6',
+        icon: category?.icon || 'fa-solid fa-tag',
+        amount,
+      };
+    })
+    .filter((item) => item.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+}
+
+/** Fixed recurring income/expenses for a month (planned budget). */
+export function getMonthlyFixedTotals(recurring = [], month) {
+  let income = 0;
+  let expenses = 0;
+  const items = [];
+
+  recurring.forEach((rule) => {
+    if (!rule.active) return;
+    const dates = occurrencesInMonth(rule, month);
+    if (!dates.length) return;
+    const total = (Number(rule.amount) || 0) * dates.length;
+    if (rule.type === 'income') income += total;
+    else expenses += total;
+    items.push({ ...rule, occurrences: dates, total });
+  });
+
+  return { income, expenses, net: income - expenses, items };
+}
+
+/** Add N days to a YYYY-MM-DD date string (UTC, no timezone drift). */
+export function addDaysStr(dateStr, days) {
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
+/** Build an array of consecutive YYYY-MM-DD dates starting at startDateStr. */
+export function getDateRange(startDateStr, count) {
+  return Array.from({ length: count }, (_, i) => addDaysStr(startDateStr, i));
+}
+
+/**
+ * Upcoming events for the next `days` days using active recurring rules
+ * plus already-recorded transactions. A recurring occurrence already present
+ * as a transaction (same recurringId + date) is only shown once (as recorded).
+ */
+export function getUpcomingEvents(recurring = [], transactions = [], startDateStr, days = 7) {
+  const dates = getDateRange(startDateStr, days);
+  const start = dates[0];
+  const end = dates[dates.length - 1];
+  const months = [...new Set(dates.map((date) => date.slice(0, 7)))];
+
+  const linkedKeys = new Set();
+  transactions.forEach((tx) => {
+    if (!tx.recurringId) return;
+    const date = String(tx.date || '').slice(0, 10);
+    if (date >= start && date <= end) linkedKeys.add(`${tx.recurringId}|${date}`);
+  });
+
+  const events = [];
+
+  recurring.forEach((rule) => {
+    if (!rule.active) return;
+    months.forEach((month) => {
+      occurrencesInMonth(rule, month).forEach((date) => {
+        if (date < start || date > end) return;
+        if (linkedKeys.has(`${rule._id}|${date}`)) return;
+        events.push({
+          id: `rule-${rule._id}-${date}`,
+          date,
+          type: rule.type,
+          label: rule.label,
+          amount: Number(rule.amount) || 0,
+          accountId: rule.accountId,
+          toAccountId: null,
+          categoryId: rule.categoryId,
+          note: rule.note || '',
+          recurringId: rule._id,
+          recorded: false,
+        });
+      });
+    });
+  });
+
+  transactions.forEach((tx) => {
+    const date = String(tx.date || '').slice(0, 10);
+    if (date < start || date > end) return;
+    events.push({
+      id: `tx-${tx._id}`,
+      date,
+      type: tx.type,
+      label: tx.label,
+      amount: Number(tx.amount) || 0,
+      accountId: tx.accountId,
+      toAccountId: tx.toAccountId || null,
+      categoryId: tx.categoryId,
+      note: tx.note || '',
+      recurringId: tx.recurringId || null,
+      recorded: true,
+    });
+  });
+
+  events.sort((a, b) => {
+    const byDate = a.date.localeCompare(b.date);
+    if (byDate !== 0) return byDate;
+    if (a.type !== b.type) return a.type === 'income' ? -1 : 1;
+    return String(a.label || '').localeCompare(String(b.label || ''));
+  });
+
+  const totals = { income: 0, expenses: 0, transfers: 0, net: 0 };
+  events.forEach((event) => {
+    if (event.type === 'income') totals.income += event.amount;
+    else if (event.type === 'expense') totals.expenses += event.amount;
+    else if (event.type === 'transfer') totals.transfers += event.amount;
+  });
+  totals.net = totals.income - totals.expenses;
+
+  return { dates, events, totals };
+}
+
+/** Projection of the next N months using active recurring rules only. */
+export function getRecurringProjection(recurring = [], startMonth, count = 6) {
+  const rows = [];
+  for (let i = 0; i < count; i += 1) {
+    const month = prevMonth(startMonth, -i);
+    const totals = getMonthlyFixedTotals(recurring, month);
+    rows.push({ month, ...totals });
+  }
+  return rows;
+}
