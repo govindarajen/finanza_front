@@ -8,6 +8,7 @@ import transactionsSaga from './transactions/transactionsSaga';
 import recurringSaga from './recurring/recurringSaga';
 import profileSaga from './profile/profileSaga';
 import totaleObbSaga from './totaleObb/totaleObbSaga';
+import vehiclesSaga from './vehicles/vehiclesSaga';
 
 export default function* rootSaga() {
     yield all([
@@ -19,5 +20,6 @@ export default function* rootSaga() {
         recurringSaga(),
         profileSaga(),
         totaleObbSaga(),
+        vehiclesSaga(),
     ]);
 }

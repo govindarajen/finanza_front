@@ -1,10 +1,11 @@
-import { faHome, faListUl, faWallet, faRepeat, faChartPie, faChartLine, faGear, faUsers } from '@fortawesome/free-solid-svg-icons';
+import { faHome, faListUl, faWallet, faRepeat, faCar, faChartPie, faChartLine, faGear, faUsers } from '@fortawesome/free-solid-svg-icons';
 
 export const menuItems = [
   { name: 'dashboard', path: '/dashboard', icon: faHome },
   { name: 'transactions', path: '/transactions', icon: faListUl },
   { name: 'accounts', path: '/accounts', icon: faWallet },
   { name: 'recurring', path: '/recurring', icon: faRepeat },
+  { name: 'car', path: '/car', icon: faCar },
   { name: 'stats', path: '/stats', icon: faChartPie },
   { name: 'objectives', path: '/objectives', icon: faChartLine },
   { name: 'settings', path: '/settings', icon: faGear },

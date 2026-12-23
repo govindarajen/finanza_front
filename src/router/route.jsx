@@ -7,6 +7,7 @@ import Auth from '../pages/Auth';
 import AccountsPage from '../pages/Accounts';
 import TransactionsPage from '../pages/Transactions';
 import RecurringPage from '../pages/Recurring';
+import CarPage from '../pages/Car';
 import StatsPage from '../pages/Stats';
 import ObjectivesPage from '../pages/Objectives';
 import SettingPage from '../pages/Settings';
@@ -26,6 +27,7 @@ const AppRouter = () => {
             <Route path="/transactions" element={<Layout><TransactionsPage /></Layout>} />
             <Route path="/accounts" element={<Layout><AccountsPage /></Layout>} />
             <Route path="/recurring" element={<Layout><RecurringPage /></Layout>} />
+            <Route path="/car" element={<Layout><CarPage /></Layout>} />
             <Route path="/stats" element={<Layout><StatsPage /></Layout>} />
             <Route path="/objectives" element={<Layout><ObjectivesPage /></Layout>} />
             <Route path="/settings" element={<Layout><SettingPage /></Layout>} />
