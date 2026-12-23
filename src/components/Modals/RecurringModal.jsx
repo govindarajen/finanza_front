@@ -70,6 +70,14 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
     }
   }, [isOpen, data, defaultType]);
 
+  useEffect(() => {
+    if (!isOpen || data?._id) return;
+    const active = accounts.filter((account) => !account.isArchived);
+    if (active.length === 0) return;
+    if (!accountId) setAccountId(active[0]._id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, isOpen, data]);
+
   const availableCategories = categories.filter((category) => category.kind === type);
 
   const handleSave = () => {

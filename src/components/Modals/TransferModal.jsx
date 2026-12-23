@@ -23,14 +23,26 @@ export default function TransferModal({ isOpen, toggle, accounts = [], defaultFr
   useEffect(() => {
     if (!isOpen) return;
     const from = defaultFromId || activeAccounts[0]?._id || '';
-    const to = defaultToId || activeAccounts.find((account) => account._id !== from)?._id || '';
+    const preferredTo = defaultToId && defaultToId !== from ? defaultToId : '';
+    const to = preferredTo || activeAccounts.find((account) => account._id !== from)?._id || '';
     setFromAccountId(from);
     setToAccountId(to);
     setAmount('');
     setDate(todayStr());
     setLabel('');
     setNote('');
-  }, [isOpen, defaultFromId, defaultToId, accounts]);
+    // `accounts.length` ensures the effect re-runs when accounts finish loading
+    // after the modal was opened (without resetting on every render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, defaultFromId, defaultToId, accounts.length]);
+
+  const handleFromChange = (value) => {
+    setFromAccountId(value);
+    if (toAccountId === value) {
+      const other = activeAccounts.find((account) => account._id !== value)?._id || '';
+      setToAccountId(other);
+    }
+  };
 
   const handleSave = () => {
     if (!fromAccountId || !toAccountId) {
@@ -65,7 +77,7 @@ export default function TransferModal({ isOpen, toggle, accounts = [], defaultFr
       <ModalBody>
         <FormGroup>
           <Label>{t('transfer_from')}</Label>
-          <Input type="select" value={fromAccountId} onChange={(e) => setFromAccountId(e.target.value)}>
+          <Input type="select" value={fromAccountId} onChange={(e) => handleFromChange(e.target.value)}>
             <option value="">{t('selectAccount')}</option>
             {activeAccounts.map((account) => (
               <option key={account._id} value={account._id}>{account.name}</option>

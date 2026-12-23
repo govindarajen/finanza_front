@@ -58,6 +58,23 @@ export default function TransactionModal({ isOpen, toggle, data, defaultType = '
     }
   }, [isOpen, data, defaultType]);
 
+  useEffect(() => {
+    // If the modal was opened before accounts finished loading, auto-select
+    // the first account (and destination for a transfer) once they arrive.
+    if (!isOpen || data?._id) return;
+    const active = accounts.filter((account) => !account.isArchived);
+    if (active.length === 0) return;
+    if (!accountId) {
+      setAccountId(active[0]._id);
+    }
+    if (type === 'transfer' && !toAccountId) {
+      const from = accountId || active[0]._id;
+      const second = active.find((account) => account._id !== from);
+      if (second) setToAccountId(second._id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, isOpen, data, type]);
+
   const availableCategories = categories.filter((category) => category.kind === type);
 
   const handleSave = () => {
