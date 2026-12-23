@@ -10,6 +10,7 @@ const initialState = {
   lastCreatedAt: null,
   lastUpdatedAt: null,
   lastReset: null,
+  lastDeletedAt: null,
 };
 
 export const adminSlice = createSlice({
@@ -81,6 +82,18 @@ export const adminSlice = createSlice({
       state.error = action.payload;
     },
 
+    // --- delete user ---
+    deleteUserRequest: (state) => {
+      state.error = null;
+    },
+    deleteUserSuccess: (state) => {
+      state.error = null;
+      state.lastDeletedAt = Date.now();
+    },
+    deleteUserFailure: (state, action) => {
+      state.error = action.payload;
+    },
+
     // --- reset password by email ---
     resetPasswordEmailRequest: (state) => {
       state.error = null;
@@ -106,6 +119,9 @@ export const adminSlice = createSlice({
     clearAdminReset: (state) => {
       state.lastReset = null;
     },
+    clearAdminDeleted: (state) => {
+      state.lastDeletedAt = null;
+    },
   },
 });
 
@@ -116,8 +132,9 @@ export const {
   toggleBanRequest, toggleBanFailure,
   updateUserGroupRequest, updateUserGroupFailure,
   updateAdminUserRequest, updateAdminUserSuccess, updateAdminUserFailure,
+  deleteUserRequest, deleteUserSuccess, deleteUserFailure,
   resetPasswordEmailRequest, resetPasswordEmailSuccess, resetPasswordEmailFailure,
-  clearAdminError, clearAdminCreated, clearAdminUpdated, clearAdminReset,
+  clearAdminError, clearAdminCreated, clearAdminUpdated, clearAdminReset, clearAdminDeleted,
 } = adminSlice.actions;
 
 export default adminSlice.reducer;

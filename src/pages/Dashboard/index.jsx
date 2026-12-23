@@ -11,7 +11,7 @@ import {
   faPlus, faArrowRightArrowLeft, faWallet, faRepeat, faChartPie,
   faArrowTrendUp, faArrowTrendDown, faCoins, faMoneyBillWave,
   faBuildingColumns, faPiggyBank, faChevronLeft, faChevronRight,
-  faCircleInfo, faCalendarDays,
+  faCircleInfo, faCalendarDays, faPenToSquare,
 } from '@fortawesome/free-solid-svg-icons';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
@@ -23,7 +23,9 @@ import TransferModal from '../../components/Modals/TransferModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
-import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
+import {
+  getAllTransactionsRequest, deleteTransactionRequest,
+} from '../../redux/transactions/transactionsReducer';
 import { getAllRecurringRequest } from '../../redux/recurring/recurringReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import {
@@ -33,6 +35,9 @@ import {
   prevMonth, todayMonth, todayStr, formatMoney, monthOf,
 } from '../../helpers/finance';
 import { dictionary } from '../../helpers/dictionary';
+import MonthPicker from '../../components/ui/MonthPicker';
+import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 
 ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
@@ -51,6 +56,7 @@ export default function Dashboard() {
 
   const [selectedMonth, setSelectedMonth] = useState(todayMonth());
   const [transactionModalOpen, setTransactionModalOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState(null);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [unspentPeriod, setUnspentPeriod] = useState('month');
   const [unspentAccountFilter, setUnspentAccountFilter] = useState('all');
@@ -236,6 +242,16 @@ export default function Dashboard() {
     return found?.name || t('noneCategory');
   };
 
+  const openNewTransaction = () => {
+    setEditingTransaction(null);
+    setTransactionModalOpen(true);
+  };
+
+  const openEditTransaction = (tx) => {
+    setEditingTransaction(tx);
+    setTransactionModalOpen(true);
+  };
+
   const accountName = (accountId) => {
     const found = accounts.find((account) => account._id === accountId);
     return found?.name || t('noneAccount');
@@ -262,19 +278,20 @@ export default function Dashboard() {
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <input
-                    type="month"
-                    className="form-control"
-                    style={{ maxWidth: 170 }}
-                    value={selectedMonth}
-                    onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                  />
+                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
+                  <ResetFiltersButton
+                    onClick={() => {
+                      setSelectedMonth(todayMonth());
+                      setUnspentPeriod('month');
+                      setUnspentAccountFilter('all');
+                    }}
+                  />
                 </div>
                 <div className="header-actions d-none d-md-flex flex-wrap gap-2">
-                  <Button color="primary" className="btn-custom" onClick={() => setTransactionModalOpen(true)}>
+                  <Button color="primary" className="btn-custom" onClick={openNewTransaction}>
                     <FontAwesomeIcon icon={faPlus} className="me-2" />
                     {t('transaction_new')}
                   </Button>
@@ -771,6 +788,7 @@ export default function Dashboard() {
                         <th>{t('category')}</th>
                         <th>{t('account')}</th>
                         <th className="text-end">{t('amount')}</th>
+                        <th className="text-end">{t('actions')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -782,6 +800,20 @@ export default function Dashboard() {
                           <td>{tx.type === 'transfer' ? `${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}` : accountName(tx.accountId)}</td>
                           <td className={`text-end fw-bold ${tx.type === 'income' ? 'text-success' : tx.type === 'expense' ? 'text-danger' : 'text-primary'}`}>
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}{formatMoney(tx.amount, currency)}
+                          </td>
+                          <td className="text-end">
+                            <div className="d-inline-flex align-items-center gap-1">
+                              <Button
+                                size="sm"
+                                color="light"
+                                onClick={() => openEditTransaction(tx)}
+                                title={t('edit')}
+                                aria-label={t('edit')}
+                              >
+                                <FontAwesomeIcon icon={faPenToSquare} />
+                              </Button>
+                              <ConfirmDeleteButton deleteFunction={deleteTransactionRequest} data={tx._id} />
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -796,14 +828,15 @@ export default function Dashboard() {
 
       <FloatingActionMenu
         items={[
-          { key: 'transaction', label: t('transaction_new'), icon: faPlus, onClick: () => setTransactionModalOpen(true) },
+          { key: 'transaction', label: t('transaction_new'), icon: faPlus, onClick: openNewTransaction },
           { key: 'transfer', label: t('transfer_title'), icon: faArrowRightArrowLeft, onClick: () => setTransferModalOpen(true) },
         ]}
       />
       <TransactionModal
         isOpen={transactionModalOpen}
         toggle={() => setTransactionModalOpen(false)}
-        defaultType="expense"
+        data={editingTransaction}
+        defaultType={editingTransaction?.type || 'expense'}
       />
       <TransferModal
         isOpen={transferModalOpen}

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -13,8 +13,17 @@ import InstallAppButton from '../ui/InstallAppButton';
 
 export default function Topbar({ onOpenMenu }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+
+  // Keep the topbar search in sync when filters are reset (URL query cleared).
+  useEffect(() => {
+    if (location.pathname === '/transactions') {
+      const params = new URLSearchParams(location.search);
+      setQuery(params.get('search') || '');
+    }
+  }, [location.pathname, location.search]);
 
   const handleSearch = (e) => {
     e.preventDefault();

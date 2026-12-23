@@ -18,10 +18,11 @@ import {
   getProfileRequest, updateProfileRequest, clearProfileSaved,
 } from '../../redux/profile/profileReducer';
 import {
-  getAllCategoriesRequest,
+  getAllCategoriesRequest, deleteCategoryRequest,
 } from '../../redux/categories/categoriesReducer';
 import CategoryModal from '../../components/Modals/CategoryModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 
 export default function SettingPage() {
   const dispatch = useDispatch();
@@ -124,9 +125,12 @@ export default function SettingPage() {
               </span>
               <span className="fw-semibold">{category.name}</span>
             </span>
-            <Button size="sm" color="light" onClick={() => openEditCategory(category)} title={t('edit')}>
-              <FontAwesomeIcon icon={faPenToSquare} />
-            </Button>
+            <div className="d-flex align-items-center gap-1">
+              <Button size="sm" color="light" onClick={() => openEditCategory(category)} title={t('edit')}>
+                <FontAwesomeIcon icon={faPenToSquare} />
+              </Button>
+              <ConfirmDeleteButton deleteFunction={deleteCategoryRequest} data={category._id} />
+            </div>
           </div>
         ))}
       </div>

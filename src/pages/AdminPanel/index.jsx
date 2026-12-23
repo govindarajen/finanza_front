@@ -21,15 +21,18 @@ import {
   toggleBanRequest,
   updateUserGroupRequest,
   updateAdminUserRequest,
+  deleteUserRequest,
   resetPasswordEmailRequest,
   clearAdminError,
   clearAdminCreated,
   clearAdminUpdated,
   clearAdminReset,
+  clearAdminDeleted,
 } from '../../redux/admin/adminReducer';
 import { isAdmin } from '../../helpers/configs';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import Pagination from '../../components/ui/Pagination';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 
 const emptyCreateForm = {
   fullName: '',
@@ -55,7 +58,7 @@ export default function AdminPanel() {
   const account = useSelector((state) => state.account.value || {});
   const { users, groups } = useSelector((state) => state.admin.value);
   const {
-    error, loading, lastCreatedAt, lastUpdatedAt, lastReset,
+    error, loading, lastCreatedAt, lastUpdatedAt, lastReset, lastDeletedAt,
   } = useSelector((state) => state.admin);
 
   const isUserAdmin = isAdmin(account?.rights);
@@ -108,6 +111,12 @@ export default function AdminPanel() {
     toast.success(t('admin_userUpdated'));
     dispatch(clearAdminUpdated());
   }, [lastUpdatedAt, dispatch, t]);
+
+  useEffect(() => {
+    if (!lastDeletedAt) return;
+    toast.success(t('admin_userDeleted'));
+    dispatch(clearAdminDeleted());
+  }, [lastDeletedAt, dispatch, t]);
 
   useEffect(() => {
     if (!lastReset) return;
@@ -346,6 +355,9 @@ export default function AdminPanel() {
                                 >
                                   <FontAwesomeIcon icon={faPenToSquare} />
                                 </Button>
+                                {!isSelf && (
+                                  <ConfirmDeleteButton deleteFunction={deleteUserRequest} data={user._id} />
+                                )}
                                 <Button
                                   size="sm"
                                   color="outline-primary"

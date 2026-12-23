@@ -10,16 +10,20 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faPlus, faRepeat, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
+  faPenToSquare,
 } from '@fortawesome/free-solid-svg-icons';
 
 import TableList from '../../components/ui/tables/TableList';
 import TransactionModal from '../../components/Modals/TransactionModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import MonthPicker from '../../components/ui/MonthPicker';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import DeleteDropDown from '../../components/ui/deleteDropDown';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import {
-  getAllTransactionsRequest, bulkDeleteTransactionsRequest,
+  getAllTransactionsRequest, deleteTransactionRequest, bulkDeleteTransactionsRequest,
 } from '../../redux/transactions/transactionsReducer';
 import {
   getAllRecurringRequest, applyRecurringRequest, clearRecurringApplied,
@@ -40,7 +44,7 @@ export default function TransactionsPage() {
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchParam = searchParams.get('search') || '';
 
   const [monthFilter, setMonthFilter] = useState(todayMonth());
@@ -161,6 +165,24 @@ export default function TransactionsPage() {
         </span>
       ),
     },
+    {
+      label: t('actions'),
+      field: 'actions',
+      render: (row) => (
+        <div className="d-inline-flex align-items-center gap-1">
+          <Button
+            size="sm"
+            color="light"
+            onClick={(e) => { e.stopPropagation(); openEdit(row); }}
+            title={t('edit')}
+            aria-label={t('edit')}
+          >
+            <FontAwesomeIcon icon={faPenToSquare} />
+          </Button>
+          <ConfirmDeleteButton deleteFunction={deleteTransactionRequest} data={row._id} />
+        </div>
+      ),
+    },
   ];
 
   const tableData = useMemo(() => filtered.map((tx) => ({
@@ -184,6 +206,15 @@ export default function TransactionsPage() {
     setEditingTransaction(row);
     setDefaultType(row.type);
     setModalOpen(true);
+  };
+
+  const resetFilters = () => {
+    setMonthFilter(todayMonth());
+    setAccountFilter('all');
+    setTypeFilter('all');
+    setCategoryFilter('all');
+    setSearch('');
+    if (searchParams.get('search')) setSearchParams({}, { replace: true });
   };
 
   const handleApplyRecurring = () => {
@@ -277,16 +308,21 @@ export default function TransactionsPage() {
           <Card className="border-0 shadow-sm">
             <CardBody className="p-3">
               <Row className="g-2 align-items-end">
-                <Col lg={2} md={4} xs={6}>
+                <Col lg={3} md={6} xs={12}>
                   <label className="form-label small text-muted mb-1">{t('month')}</label>
-                  <div className="d-flex gap-1">
-                    <Input type="month" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} />
+                  <div className="d-flex gap-1 align-items-center">
+                    <MonthPicker
+                      value={monthFilter}
+                      onChange={setMonthFilter}
+                      allowEmpty
+                      className="flex-grow-1"
+                    />
                     <Button size="sm" color="light" onClick={() => setMonthFilter('')} title={t('transactions_filterAllMonths')}>
                       {t('all')}
                     </Button>
                   </div>
                 </Col>
-                <Col lg={2} md={4} xs={6}>
+                <Col lg={2} md={6} xs={6}>
                   <label className="form-label small text-muted mb-1">{t('account')}</label>
                   <Input type="select" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
                     <option value="all">{t('all')}</option>
@@ -295,7 +331,7 @@ export default function TransactionsPage() {
                     ))}
                   </Input>
                 </Col>
-                <Col lg={2} md={4} xs={6}>
+                <Col lg={2} md={6} xs={6}>
                   <label className="form-label small text-muted mb-1">{t('type')}</label>
                   <Input type="select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
                     <option value="all">{t('all')}</option>
@@ -304,7 +340,7 @@ export default function TransactionsPage() {
                     ))}
                   </Input>
                 </Col>
-                <Col lg={2} md={4} xs={6}>
+                <Col lg={2} md={6} xs={6}>
                   <label className="form-label small text-muted mb-1">{t('category')}</label>
                   <Input type="select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
                     <option value="all">{t('all')}</option>
@@ -313,14 +349,18 @@ export default function TransactionsPage() {
                     ))}
                   </Input>
                 </Col>
-                <Col lg={4} md={8} xs={12}>
+                <Col lg={3} md={6} xs={12}>
                   <label className="form-label small text-muted mb-1">{t('search')}</label>
-                  <Input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t('transactions_searchPlaceholder')}
-                  />
+                  <div className="d-flex gap-2 align-items-center">
+                    <Input
+                      type="search"
+                      className="flex-grow-1"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder={t('transactions_searchPlaceholder')}
+                    />
+                    <ResetFiltersButton onClick={resetFilters} showLabel />
+                  </div>
                 </Col>
               </Row>
             </CardBody>

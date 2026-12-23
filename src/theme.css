@@ -2093,3 +2093,31 @@ code {
     margin-top: 0;
     padding: 3px 8px;
 }
+
+/* Month + year picker */
+.monthPicker select:first-child {
+    min-width: 118px;
+    flex: 1 1 auto;
+}
+
+.monthPicker select:last-child {
+    width: 92px;
+    flex: 0 0 auto;
+}
+
+@media (max-width: 575.98px) {
+    .monthPicker {
+        min-width: 0;
+    }
+
+    .monthPicker select:first-child {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+}
+
+/* Confirm delete dropdown */
+.confirmDeleteMenu {
+    min-width: 200px;
+    z-index: 1080;
+}

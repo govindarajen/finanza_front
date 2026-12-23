@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import moment from 'moment';
 import {
   Container, Row, Col, Card, CardBody, Button,
@@ -12,12 +13,13 @@ import {
 
 import TableList from '../../components/ui/tables/TableList';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 import VehicleModal from '../../components/Modals/VehicleModal';
 import RefuelModal from '../../components/Modals/RefuelModal';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
-import { getAllVehiclesRequest } from '../../redux/vehicles/vehiclesReducer';
+import { getAllVehiclesRequest, deleteRefuelRequest } from '../../redux/vehicles/vehiclesReducer';
 import { formatMoney, formatNumber } from '../../helpers/finance';
 
 export default function CarPage() {
@@ -216,15 +218,22 @@ export default function CarPage() {
       label: t('actions'),
       field: 'actions',
       render: (refuel) => (
-        <Button
-          size="sm"
-          color="light"
-          onClick={(e) => { e.stopPropagation(); openEditRefuel(refuel); }}
-          title={t('edit')}
-          aria-label={t('edit')}
-        >
-          <FontAwesomeIcon icon={faPenToSquare} />
-        </Button>
+        <div className="d-inline-flex align-items-center gap-1">
+          <Button
+            size="sm"
+            color="light"
+            onClick={(e) => { e.stopPropagation(); openEditRefuel(refuel); }}
+            title={t('edit')}
+            aria-label={t('edit')}
+          >
+            <FontAwesomeIcon icon={faPenToSquare} />
+          </Button>
+          <ConfirmDeleteButton
+            deleteFunction={deleteRefuelRequest}
+            data={refuel._id}
+            afterDelete={() => toast.success(t('car_refuelDeleted'))}
+          />
+        </div>
       ),
     },
   ];

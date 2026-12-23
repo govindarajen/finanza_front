@@ -594,5 +594,10 @@
   "car_lastRefuelLitersTitle": "Volume & fuel",
   "car_lastRefuelCostTitle": "Refuel cost",
   "car_lastRefuelConsumptionTitle": "Last refuel consumption",
-  "car_partialTank": "Partial fill"
+  "car_partialTank": "Partial fill",
+  "filters_title": "Filters",
+  "filters_reset": "Reset",
+  "filters_resetTitle": "Reset filters (current month and year)",
+  "confirmDeleteTitle": "Confirm deletion",
+  "admin_userDeleted": "User deleted."
 }

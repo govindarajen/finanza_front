@@ -19,6 +19,8 @@ import { getAllTransactionsRequest } from '../../redux/transactions/transactions
 import { getAllRecurringRequest } from '../../redux/recurring/recurringReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { useThemeMode, getChartTheme } from '../../helpers/theme';
+import MonthPicker from '../../components/ui/MonthPicker';
+import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import {
   computeMonthSummary, getMonthSeries, getCategoryTotals, getRecurringProjection,
   filterTransactionsForStats, filterRecurringForStats,
@@ -234,6 +236,14 @@ export default function StatsPage() {
                 <Button color="light" size="sm" onClick={() => setSelectedYear(String(Number(selectedYear) + 1))} aria-label={t('nextYear')}>
                   <FontAwesomeIcon icon={faChevronRight} />
                 </Button>
+                <ResetFiltersButton
+                  onClick={() => {
+                    setSelectedYear(todayMonth().slice(0, 4));
+                    setSelectedMonth(todayMonth());
+                    setScope('year');
+                    setBreakdownType('expense');
+                  }}
+                />
               </div>
             </CardBody>
           </Card>
@@ -333,11 +343,10 @@ export default function StatsPage() {
                 </Button>
               </div>
               {scope === 'month' && (
-                <input
-                  type="month"
-                  className="form-control mb-3"
+                <MonthPicker
                   value={selectedMonth}
-                  onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                  onChange={setSelectedMonth}
+                  className="mb-3"
                 />
               )}
               {categoryTotals.length > 0 ? (
@@ -374,11 +383,11 @@ export default function StatsPage() {
             <CardBody className="p-4">
               <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                 <h5 className="fw-bold mb-0">{t('stats_6months')}</h5>
-                <div className="d-flex align-items-center gap-2">
+                <div className="d-flex flex-wrap align-items-center gap-2">
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <span className="fw-semibold text-capitalize">{monthLabel(selectedMonth, locale)}</span>
+                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>

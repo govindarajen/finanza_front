@@ -610,5 +610,10 @@
   "car_lastRefuelLitersTitle": "Volume & carburant",
   "car_lastRefuelCostTitle": "Coût du plein",
   "car_lastRefuelConsumptionTitle": "Conso du dernier plein",
-  "car_partialTank": "Plein partiel"
+  "car_partialTank": "Plein partiel",
+  "filters_title": "Filtres",
+  "filters_reset": "Réinitialiser",
+  "filters_resetTitle": "Réinitialiser les filtres (mois et année actuels)",
+  "confirmDeleteTitle": "Confirmer la suppression",
+  "admin_userDeleted": "Utilisateur supprimé."
 }

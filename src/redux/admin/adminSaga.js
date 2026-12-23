@@ -15,6 +15,9 @@ import {
   updateAdminUserRequest,
   updateAdminUserSuccess,
   updateAdminUserFailure,
+  deleteUserRequest,
+  deleteUserSuccess,
+  deleteUserFailure,
   resetPasswordEmailRequest,
   resetPasswordEmailSuccess,
   resetPasswordEmailFailure,
@@ -95,6 +98,21 @@ function* updateAdminUserSaga(action) {
   }
 }
 
+function* deleteUserSaga(action) {
+  try {
+    const userId = action.payload;
+    const response = yield call([apiClient, apiClient.delete], `/users/${userId}`);
+    if (response.status === 200) {
+      yield put(deleteUserSuccess());
+      yield put(getUsersRequest());
+    } else {
+      yield put(deleteUserFailure('Failed to delete user'));
+    }
+  } catch (error) {
+    yield put(deleteUserFailure(getErrorMessage(error, 'Failed to delete user')));
+  }
+}
+
 function* resetPasswordEmailSaga(action) {
   try {
     const userId = action.payload;
@@ -115,5 +133,6 @@ export default function* adminSaga() {
   yield takeLatest(toggleBanRequest.type, toggleBanSaga);
   yield takeLatest(updateUserGroupRequest.type, updateUserGroupSaga);
   yield takeLatest(updateAdminUserRequest.type, updateAdminUserSaga);
+  yield takeLatest(deleteUserRequest.type, deleteUserSaga);
   yield takeLatest(resetPasswordEmailRequest.type, resetPasswordEmailSaga);
 }

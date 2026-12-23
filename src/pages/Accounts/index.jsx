@@ -9,7 +9,7 @@ import {
   faPlus, faArrowRightArrowLeft, faWallet, faBuildingColumns,
   faPiggyBank, faMoneyBillWave, faPenToSquare,
 } from '@fortawesome/free-solid-svg-icons';
-import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
+import { getAllAccountsRequest, deleteAccountRequest } from '../../redux/accounts/accountsReducer';
 import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { computeAccountBalances, formatMoney } from '../../helpers/finance';
@@ -17,6 +17,7 @@ import { dictionary } from '../../helpers/dictionary';
 import AccountModal from '../../components/Modals/AccountModal';
 import TransferModal from '../../components/Modals/TransferModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 
 export default function AccountsPage() {
   const dispatch = useDispatch();
@@ -192,9 +193,12 @@ export default function AccountsPage() {
                         </small>
                       </div>
                     </div>
-                    <Button size="sm" color="light" onClick={() => openEditAccount(account)} title={t('edit')}>
-                      <FontAwesomeIcon icon={faPenToSquare} />
-                    </Button>
+                    <div className="d-flex align-items-center gap-1">
+                      <Button size="sm" color="light" onClick={() => openEditAccount(account)} title={t('edit')}>
+                        <FontAwesomeIcon icon={faPenToSquare} />
+                      </Button>
+                      <ConfirmDeleteButton deleteFunction={deleteAccountRequest} data={account._id} />
+                    </div>
                   </div>
                   <div className={`display-6 fw-bold mb-1 ${balance < 0 ? 'text-danger' : ''}`}>
                     {formatMoney(balance, account.currency || currency)}

@@ -33,6 +33,8 @@ import { formatMoney, computeStatsBalanceAt, dateInMonth } from '../../helpers/f
 import { subscribeToPush, unsubscribeFromPush } from '../../helpers/push';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import DeleteDropDown from '../../components/ui/deleteDropDown';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import Pagination from '../../components/ui/Pagination';
 
 ChartJS.register(Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
@@ -563,6 +565,16 @@ export default function ObjectivesPage() {
                     >
                       <FontAwesomeIcon icon={faChevronRight} />
                     </button>
+                    <ResetFiltersButton
+                      onClick={() => {
+                        const currentYear = new Date().getFullYear();
+                        setSelectedYear(
+                          years.includes(currentYear)
+                            ? String(currentYear)
+                            : (years.length ? String(years[0]) : String(currentYear))
+                        );
+                      }}
+                    />
                   </div>
                 )}
                 <div className="header-actions d-none d-md-flex">
@@ -866,15 +878,22 @@ export default function ObjectivesPage() {
                                 {notes ? <small>{notes}</small> : <span className="text-muted">—</span>}
                               </td>
                               <td className="text-end">
-                                <Button
-                                  size="sm"
-                                  color="light"
-                                  onClick={() => openEditEntry(row)}
-                                  title={t('edit')}
-                                  aria-label={t('edit')}
-                                >
-                                  <FontAwesomeIcon icon={faPenToSquare} />
-                                </Button>
+                                <div className="d-inline-flex align-items-center gap-1">
+                                  <Button
+                                    size="sm"
+                                    color="light"
+                                    onClick={() => openEditEntry(row)}
+                                    title={t('edit')}
+                                    aria-label={t('edit')}
+                                  >
+                                    <FontAwesomeIcon icon={faPenToSquare} />
+                                  </Button>
+                                  <ConfirmDeleteButton
+                                    deleteFunction={deleteTotaleObbRequest}
+                                    data={row._id}
+                                    afterDelete={() => setSelectedIds((prev) => prev.filter((id) => String(id) !== String(row._id)))}
+                                  />
+                                </div>
                               </td>
                             </tr>
                           );

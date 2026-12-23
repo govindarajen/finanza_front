@@ -16,10 +16,14 @@ import {
 import RecurringModal from '../../components/Modals/RecurringModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import TableList from '../../components/ui/tables/TableList';
+import MonthPicker from '../../components/ui/MonthPicker';
+import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import {
-  getAllRecurringRequest, updateRecurringRequest, applyRecurringRequest, clearRecurringApplied,
+  getAllRecurringRequest, updateRecurringRequest, deleteRecurringRequest,
+  applyRecurringRequest, clearRecurringApplied,
 } from '../../redux/recurring/recurringReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { dictionary } from '../../helpers/dictionary';
@@ -184,15 +188,18 @@ export default function RecurringPage() {
   };
 
   const actionCell = (rule) => (
-    <Button
-      size="sm"
-      color="light"
-      onClick={(e) => { e.stopPropagation(); openEdit(rule); }}
-      title={t('edit')}
-      aria-label={t('edit')}
-    >
-      <FontAwesomeIcon icon={faPenToSquare} />
-    </Button>
+    <div className="d-inline-flex align-items-center gap-1">
+      <Button
+        size="sm"
+        color="light"
+        onClick={(e) => { e.stopPropagation(); openEdit(rule); }}
+        title={t('edit')}
+        aria-label={t('edit')}
+      >
+        <FontAwesomeIcon icon={faPenToSquare} />
+      </Button>
+      <ConfirmDeleteButton deleteFunction={deleteRecurringRequest} data={rule._id} />
+    </div>
   );
 
   const frequencyCell = (rule) => frequencyLabel(rule.frequency);
@@ -247,16 +254,16 @@ export default function RecurringPage() {
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <input
-                    type="month"
-                    className="form-control"
-                    style={{ maxWidth: 160 }}
-                    value={selectedMonth}
-                    onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                  />
+                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
+                  <ResetFiltersButton
+                    onClick={() => {
+                      setSelectedMonth(todayMonth());
+                      setAccountFilter('all');
+                    }}
+                  />
                 </div>
                 <div className="d-flex align-items-center gap-2 recurring-account-filter">
                   <FontAwesomeIcon icon={faFilter} className="text-muted" />
