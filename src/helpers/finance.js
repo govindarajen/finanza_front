@@ -157,6 +157,50 @@ export function computeStatsBalanceAt(accounts = [], transactions = [], dateStr)
     .reduce((sum, account) => sum + (balances[account._id] || 0), 0);
 }
 
+/**
+ * Unspent (net money left) per account for a month (`month: YYYY-MM`) or year (`year: YYYY`).
+ * Includes transfers so moving money between accounts keeps the total unchanged
+ * while showing where the unspent money sits. Accounts excluded from stats are ignored.
+ */
+export function computeAccountUnspent(accounts = [], transactions = [], { month = null, year = null } = {}) {
+  const included = accounts.filter((account) => !account.isArchived && account.includeInStats !== false);
+  const rowsByAccount = {};
+  const rows = included.map((account) => {
+    const row = { account, income: 0, expenses: 0, transfersIn: 0, transfersOut: 0, unspent: 0 };
+    rowsByAccount[String(account._id)] = row;
+    return row;
+  });
+
+  transactions.forEach((tx) => {
+    const date = String(tx.date || '').slice(0, 10);
+    if (month && date.slice(0, 7) !== month) return;
+    if (!month && year && date.slice(0, 4) !== String(year)) return;
+
+    const amount = Number(tx.amount) || 0;
+    if (tx.type === 'income') {
+      const row = rowsByAccount[String(tx.accountId)];
+      if (row) { row.income += amount; row.unspent += amount; }
+    } else if (tx.type === 'expense') {
+      const row = rowsByAccount[String(tx.accountId)];
+      if (row) { row.expenses += amount; row.unspent -= amount; }
+    } else if (tx.type === 'transfer') {
+      const from = rowsByAccount[String(tx.accountId)];
+      const to = rowsByAccount[String(tx.toAccountId)];
+      if (from) { from.transfersOut += amount; from.unspent -= amount; }
+      if (to) { to.transfersIn += amount; to.unspent += amount; }
+    }
+  });
+
+  const byType = { bank: 0, savings: 0, cash: 0 };
+  rows.forEach((row) => {
+    const type = row.account.type || 'bank';
+    byType[type] = (byType[type] || 0) + row.unspent;
+  });
+  const total = rows.reduce((sum, row) => sum + row.unspent, 0);
+
+  return { rows, byType, total };
+}
+
 /** Compute the current balance of each account from transactions. */
 export function computeAccountBalances(accounts = [], transactions = []) {
   const balances = {};

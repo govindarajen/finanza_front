@@ -490,5 +490,21 @@
   "bulk_selected_count": "{{count}} selected",
   "clear_selection": "Clear selection",
   "select_all_page": "Select all rows on this page",
-  "select_row": "Select row"
+  "select_row": "Select row",
+  "dashboard_unspentByAccountTitle": "Unspent by account",
+  "dashboard_unspentByAccountSubtitle": "Understand the money left in each account and by category (checking, savings, cash).",
+  "dashboard_unspentPeriodMonth": "Month",
+  "dashboard_unspentPeriodYear": "Year",
+  "dashboard_unspentFilterAccount": "Filter by account",
+  "dashboard_unspentAllAccounts": "All accounts",
+  "dashboard_unspentByAccountListTitle": "Account details",
+  "unspent_type_bank": "Checking",
+  "unspent_type_savings": "Savings",
+  "unspent_type_cash": "Cash",
+  "unspent_income": "Inflows",
+  "unspent_expenses": "Expenses",
+  "unspent_transfersIn": "Transfers in",
+  "unspent_transfersOut": "Transfers out",
+  "unspent_label": "Unspent",
+  "unspent_none": "No accounts included in statistics."
 }

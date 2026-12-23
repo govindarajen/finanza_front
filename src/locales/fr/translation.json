@@ -506,5 +506,21 @@
   "bulk_selected_count": "{{count}} élément(s) sélectionné(s)",
   "clear_selection": "Tout désélectionner",
   "select_all_page": "Sélectionner tous les éléments de la page",
-  "select_row": "Sélectionner la ligne"
+  "select_row": "Sélectionner la ligne",
+  "dashboard_unspentByAccountTitle": "Non dépensé par compte",
+  "dashboard_unspentByAccountSubtitle": "Comprenez l'argent qui reste sur chaque compte et par catégorie (compte, épargne, espèces).",
+  "dashboard_unspentPeriodMonth": "Mois",
+  "dashboard_unspentPeriodYear": "Année",
+  "dashboard_unspentFilterAccount": "Filtrer par compte",
+  "dashboard_unspentAllAccounts": "Tous les comptes",
+  "dashboard_unspentByAccountListTitle": "Détail par compte",
+  "unspent_type_bank": "Compte",
+  "unspent_type_savings": "Épargne",
+  "unspent_type_cash": "Espèces",
+  "unspent_income": "Entrées",
+  "unspent_expenses": "Dépenses",
+  "unspent_transfersIn": "Virements reçus",
+  "unspent_transfersOut": "Virements sortants",
+  "unspent_label": "Non dépensé",
+  "unspent_none": "Aucun compte inclus dans les statistiques."
 }

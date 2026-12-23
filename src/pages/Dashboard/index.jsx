@@ -28,10 +28,11 @@ import { getAllRecurringRequest } from '../../redux/recurring/recurringReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import {
   computeAccountBalances, computeMonthSummary, getMonthSeries, getCategoryTotals,
-  getMonthlyFixedTotals, getUpcomingEvents, filterTransactionsForStats,
+  getMonthlyFixedTotals, getUpcomingEvents, computeAccountUnspent, filterTransactionsForStats,
   filterRecurringForStats, isAccountIncludedInStats, monthLabel, monthShortLabel,
   prevMonth, todayMonth, todayStr, formatMoney, monthOf,
 } from '../../helpers/finance';
+import { dictionary } from '../../helpers/dictionary';
 
 ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
@@ -51,6 +52,8 @@ export default function Dashboard() {
   const [selectedMonth, setSelectedMonth] = useState(todayMonth());
   const [transactionModalOpen, setTransactionModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [unspentPeriod, setUnspentPeriod] = useState('month');
+  const [unspentAccountFilter, setUnspentAccountFilter] = useState('all');
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -125,6 +128,23 @@ export default function Dashboard() {
   }, [upcoming7]);
 
   const totalLeftover6 = series6.reduce((sum, row) => sum + row.leftover, 0);
+  const selectedYearOfMonth = selectedMonth.slice(0, 4);
+  const unspentData = useMemo(
+    () => computeAccountUnspent(
+      statsAccounts,
+      statsTransactions,
+      unspentPeriod === 'year' ? { year: selectedYearOfMonth } : { month: selectedMonth }
+    ),
+    [statsAccounts, statsTransactions, unspentPeriod, selectedMonth, selectedYearOfMonth]
+  );
+  const unspentRows = useMemo(
+    () => (
+      unspentAccountFilter === 'all'
+        ? unspentData.rows
+        : unspentData.rows.filter((row) => String(row.account._id) === String(unspentAccountFilter))
+    ),
+    [unspentData, unspentAccountFilter]
+  );
   const avgLeftover6 = totalLeftover6 / 6;
   const objective = Number(profile?.monthlyObjective) || 0;
   const objectiveProgress = objective > 0
@@ -220,6 +240,12 @@ export default function Dashboard() {
     const found = accounts.find((account) => account._id === accountId);
     return found?.name || t('noneAccount');
   };
+
+  const unspentTypes = [
+    { key: 'bank', labelKey: 'unspent_type_bank', color: '#3B82F6', icon: faBuildingColumns },
+    { key: 'savings', labelKey: 'unspent_type_savings', color: '#84CC16', icon: faPiggyBank },
+    { key: 'cash', labelKey: 'unspent_type_cash', color: '#14B8A6', icon: faMoneyBillWave },
+  ];
 
   return (
     <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
@@ -502,6 +528,126 @@ export default function Dashboard() {
                 <FontAwesomeIcon icon={faCircleInfo} className="mt-1 text-primary" />
                 <span>{t('dashboard_unusedMoneyHint')}</span>
               </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <Card className="dashboard-card border-0 shadow-sm">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h5 className="fw-bold mb-1">
+                    <FontAwesomeIcon icon={faCoins} className="me-2 text-primary" />
+                    {t('dashboard_unspentByAccountTitle')}
+                  </h5>
+                  <p className="text-muted small mb-0">{t('dashboard_unspentByAccountSubtitle')}</p>
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-2 unspent-controls">
+                  <div className="d-flex align-items-center gap-1">
+                    <Button
+                      size="sm"
+                      color={unspentPeriod === 'month' ? 'primary' : 'light'}
+                      onClick={() => setUnspentPeriod('month')}
+                    >
+                      {t('dashboard_unspentPeriodMonth')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      color={unspentPeriod === 'year' ? 'primary' : 'light'}
+                      onClick={() => setUnspentPeriod('year')}
+                    >
+                      {t('dashboard_unspentPeriodYear')}
+                    </Button>
+                  </div>
+                  <select
+                    className="form-select"
+                    style={{ minWidth: 190 }}
+                    value={unspentAccountFilter}
+                    onChange={(e) => setUnspentAccountFilter(e.target.value)}
+                    aria-label={t('dashboard_unspentFilterAccount')}
+                  >
+                    <option value="all">{t('dashboard_unspentAllAccounts')}</option>
+                    {unspentData.rows.map((row) => (
+                      <option key={row.account._id} value={row.account._id}>{row.account.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <Row className="g-3 mb-3">
+                {unspentTypes.map((type) => {
+                  const value = Number(unspentData.byType[type.key]) || 0;
+                  return (
+                    <Col md={4} xs={12} key={type.key}>
+                      <div
+                        className="p-3 rounded bg-light d-flex justify-content-between align-items-center h-100"
+                        style={{ borderLeft: `4px solid ${type.color}` }}
+                      >
+                        <div>
+                          <div className="small text-muted">{t(type.labelKey)}</div>
+                          <div className={`h5 fw-bold mb-0 mt-1 ${value >= 0 ? 'text-success' : 'text-danger'}`}>
+                            {value > 0 ? '+' : ''}{formatMoney(value, currency)}
+                          </div>
+                        </div>
+                        <span
+                          className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                          style={{ width: 38, height: 38, backgroundColor: `${type.color}22`, color: type.color }}
+                        >
+                          <FontAwesomeIcon icon={type.icon} />
+                        </span>
+                      </div>
+                    </Col>
+                  );
+                })}
+              </Row>
+
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 className="fw-bold text-muted text-uppercase small mb-0">
+                  {t('dashboard_unspentByAccountListTitle')}
+                </h6>
+                <small className="text-muted text-capitalize">
+                  {unspentPeriod === 'year' ? selectedYearOfMonth : monthLabel(selectedMonth, locale)}
+                </small>
+              </div>
+
+              {unspentRows.length === 0 ? (
+                <p className="text-muted mb-0">{t('unspent_none')}</p>
+              ) : (
+                <Row className="g-2">
+                  {unspentRows.map((row) => (
+                    <Col lg={6} xs={12} key={row.account._id}>
+                      <div className="d-flex justify-content-between align-items-center p-3 rounded bg-light border gap-2">
+                        <div className="d-flex align-items-center gap-2 min-w-0">
+                          <span
+                            className="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                            style={{ width: 36, height: 36, backgroundColor: row.account.color || '#3B82F6', color: '#fff' }}
+                          >
+                            <FontAwesomeIcon icon={accountIcon(row.account.type)} />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="fw-semibold text-truncate">{row.account.name}</div>
+                            <small className="text-muted d-block text-truncate">
+                              {t('unspent_income')}: +{formatMoney(row.income, currency)}
+                              {' · '}{t('unspent_expenses')}: -{formatMoney(row.expenses, currency)}
+                              {row.transfersIn > 0 ? ` · ${t('unspent_transfersIn')}: +${formatMoney(row.transfersIn, currency)}` : ''}
+                              {row.transfersOut > 0 ? ` · ${t('unspent_transfersOut')}: -${formatMoney(row.transfersOut, currency)}` : ''}
+                            </small>
+                          </div>
+                        </div>
+                        <div className="text-end flex-shrink-0">
+                          <div className={`fw-bold ${row.unspent >= 0 ? 'text-success' : 'text-danger'}`}>
+                            {row.unspent > 0 ? '+' : ''}{formatMoney(row.unspent, currency)}
+                          </div>
+                          <small className="text-muted">{t('unspent_label')}</small>
+                        </div>
+                      </div>
+                    </Col>
+                  ))}
+                </Row>
+              )}
             </CardBody>
           </Card>
         </Col>
