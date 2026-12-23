@@ -50,6 +50,16 @@ export const totaleObbSlice = createSlice({
       state.saving = false;
       state.error = null;
     },
+    bulkDeleteTotaleObbRequest: (state) => {
+      state.saving = true;
+      state.error = null;
+    },
+    bulkDeleteTotaleObbSuccess: (state, action) => {
+      const ids = new Set(action.payload || []);
+      state.value.entries = state.value.entries.filter((entry) => !ids.has(entry._id));
+      state.saving = false;
+      state.error = null;
+    },
     totaleObbRequestFailure: (state, action) => {
       state.loading = false;
       state.saving = false;
@@ -70,6 +80,8 @@ export const {
   updateTotaleObbSuccess,
   deleteTotaleObbRequest,
   deleteTotaleObbSuccess,
+  bulkDeleteTotaleObbRequest,
+  bulkDeleteTotaleObbSuccess,
   totaleObbRequestFailure,
   clearTotaleObbError,
 } = totaleObbSlice.actions;

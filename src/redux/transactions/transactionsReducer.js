@@ -49,6 +49,16 @@ export const transactionsSlice = createSlice({
       state.loading = false;
       state.error = null;
     },
+    bulkDeleteTransactionsRequest: (state) => {
+      state.loading = true;
+      state.error = null;
+    },
+    bulkDeleteTransactionsSuccess: (state, action) => {
+      const ids = new Set(action.payload || []);
+      state.value.transactions = state.value.transactions.filter((tx) => !ids.has(tx._id));
+      state.loading = false;
+      state.error = null;
+    },
     transactionsRequestFailure: (state, action) => {
       state.loading = false;
       state.error = action.payload;
@@ -65,6 +75,8 @@ export const {
   updateTransactionSuccess,
   deleteTransactionRequest,
   deleteTransactionSuccess,
+  bulkDeleteTransactionsRequest,
+  bulkDeleteTransactionsSuccess,
   transactionsRequestFailure,
 } = transactionsSlice.actions;
 

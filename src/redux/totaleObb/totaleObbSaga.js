@@ -9,6 +9,8 @@ import {
   updateTotaleObbSuccess,
   deleteTotaleObbRequest,
   deleteTotaleObbSuccess,
+  bulkDeleteTotaleObbRequest,
+  bulkDeleteTotaleObbSuccess,
   totaleObbRequestFailure,
 } from './totaleObbReducer';
 
@@ -70,9 +72,24 @@ function* deleteTotaleObbSaga(action) {
   }
 }
 
+function* bulkDeleteTotaleObbSaga(action) {
+  try {
+    const ids = action.payload || [];
+    const response = yield call([apiClient, apiClient.post], '/totale-obb/bulk-delete', { ids });
+    if (response.status === 200) {
+      yield put(bulkDeleteTotaleObbSuccess(response.data.deletedIds || ids));
+    } else {
+      yield put(totaleObbRequestFailure('Failed to delete Totale_obb entries'));
+    }
+  } catch (error) {
+    yield put(totaleObbRequestFailure(errorMessage(error, 'Failed to delete Totale_obb entries')));
+  }
+}
+
 export default function* totaleObbSaga() {
   yield takeLatest(getAllTotaleObbRequest.type, getAllTotaleObbSaga);
   yield takeLatest(createTotaleObbRequest.type, createTotaleObbSaga);
   yield takeLatest(updateTotaleObbRequest.type, updateTotaleObbSaga);
   yield takeLatest(deleteTotaleObbRequest.type, deleteTotaleObbSaga);
+  yield takeLatest(bulkDeleteTotaleObbRequest.type, bulkDeleteTotaleObbSaga);
 }

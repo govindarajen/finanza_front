@@ -5,7 +5,9 @@ import {
     getPaginationRowModel,
     flexRender,
 } from '@tanstack/react-table';
+import { useTranslation } from 'react-i18next';
 import moment from 'moment';
+import Pagination from '../Pagination';
 
 /**
  * Reusable data table built on @tanstack/react-table.
@@ -14,9 +16,25 @@ import moment from 'moment';
  * @param {Array}  columns    [{ label, field, type, render }] — type is 'text' | 'date' | 'switch'
  *                            render(row) can return custom JSX for a cell.
  * @param {Function} onRowClick  called with the original row object
+ * @param {boolean} selectable   show row checkboxes (bulk actions)
+ * @param {Array} selectedRowIds controlled selected row ids
+ * @param {Function} onSelectionChange called with new selected ids array
+ * @param {Function} getRowId    row => id (defaults to row._id)
  */
-export default function TableList({ data = [], columns = [], onRowClick, emptyText = 'Aucune donnée' }) {
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 12 });
+export default function TableList({
+    data = [],
+    columns = [],
+    onRowClick,
+    emptyText = 'Aucune donnée',
+    selectable = false,
+    selectedRowIds = [],
+    onSelectionChange,
+    getRowId = (row) => row?._id,
+    pageSizeOptions = [10, 25, 50],
+    initialPageSize = 10,
+}) {
+    const { t } = useTranslation();
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: initialPageSize });
 
     // Reset to first page when the dataset changes.
     useEffect(() => {
@@ -54,58 +72,109 @@ export default function TableList({ data = [], columns = [], onRowClick, emptyTe
         onPaginationChange: setPagination,
     });
 
-    const totalPages = table.getPageCount();
+    const totalPages = Math.max(1, table.getPageCount());
+    const pageRows = table.getRowModel().rows;
+    const selectedKeySet = useMemo(
+        () => new Set((selectedRowIds || []).map((id) => String(id))),
+        [selectedRowIds]
+    );
+    const allPageSelected = pageRows.length > 0 && pageRows.every(
+        (row) => selectedKeySet.has(String(getRowId(row.original)))
+    );
+
+    const togglePage = () => {
+        if (!onSelectionChange) return;
+        const pageIds = pageRows.map((row) => getRowId(row.original));
+        if (allPageSelected) {
+            const pageKeySet = new Set(pageIds.map(String));
+            onSelectionChange((selectedRowIds || []).filter((id) => !pageKeySet.has(String(id))));
+        } else {
+            const existing = new Map((selectedRowIds || []).map((id) => [String(id), id]));
+            pageIds.forEach((id) => existing.set(String(id), id));
+            onSelectionChange([...existing.values()]);
+        }
+    };
+
+    const toggleRow = (row) => {
+        if (!onSelectionChange) return;
+        const id = getRowId(row);
+        if (selectedKeySet.has(String(id))) {
+            onSelectionChange((selectedRowIds || []).filter((x) => String(x) !== String(id)));
+        } else {
+            onSelectionChange([...(selectedRowIds || []), id]);
+        }
+    };
 
     return (
         <div className="tableList mb-1">
             <div className="tableListScroll">
                 <table className="table">
                     <thead>
-                    {table.getHeaderGroups().map((headerGroup) => (
-                        <tr key={headerGroup.id}>
-                            {headerGroup.headers.map((header, index) => (
-                                <th
-                                    key={header.id}
-                                    className={`${index === 0 ? 'rounded-start' : ''} ${index === headerGroup.headers.length - 1 ? 'rounded-end' : ''}`}
+                        {table.getHeaderGroups().map((headerGroup) => (
+                            <tr key={headerGroup.id}>
+                                {selectable && (
+                                    <th className="select-col rounded-start">
+                                        <input
+                                            type="checkbox"
+                                            className="form-check-input"
+                                            checked={allPageSelected}
+                                            onChange={togglePage}
+                                            aria-label={t('select_all_page')}
+                                        />
+                                    </th>
+                                )}
+                                {headerGroup.headers.map((header, index) => (
+                                    <th
+                                        key={header.id}
+                                        className={`${!selectable && index === 0 ? 'rounded-start' : ''} ${index === headerGroup.headers.length - 1 ? 'rounded-end' : ''}`}
+                                    >
+                                        {flexRender(header.column.columnDef.header, header.getContext())}
+                                    </th>
+                                ))}
+                            </tr>
+                        ))}
+                    </thead>
+                    <tbody className="tableBody">
+                        {pageRows.length === 0 && (
+                            <tr>
+                                <td
+                                    colSpan={tableColumns.length + (selectable ? 1 : 0) || 1}
+                                    className="text-center text-muted py-4"
                                 >
-                                    {flexRender(header.column.columnDef.header, header.getContext())}
-                                </th>
-                            ))}
-                        </tr>
-                    ))}
-                </thead>
-                <tbody className="tableBody">
-                    {table.getRowModel().rows.length === 0 && (
-                        <tr>
-                            <td colSpan={tableColumns.length || 1} className="text-center text-muted py-4">
-                                {emptyText}
-                            </td>
-                        </tr>
-                    )}
-                    {table.getRowModel().rows.map((row) => (
-                        <tr key={row.id} onClick={() => onRowClick && onRowClick(row.original)} className="table-row">
-                            {row.getVisibleCells().map((cell) => (
-                                <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+                                    {emptyText}
+                                </td>
+                            </tr>
+                        )}
+                        {pageRows.map((row) => (
+                            <tr key={row.id} onClick={() => onRowClick && onRowClick(row.original)} className="table-row">
+                                {selectable && (
+                                    <td className="select-col" onClick={(e) => e.stopPropagation()}>
+                                        <input
+                                            type="checkbox"
+                                            className="form-check-input"
+                                            checked={selectedKeySet.has(String(getRowId(row.original)))}
+                                            onChange={() => toggleRow(row.original)}
+                                            aria-label={t('select_row')}
+                                        />
+                                    </td>
+                                )}
+                                {row.getVisibleCells().map((cell) => (
+                                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </div>
-            {totalPages > 1 && (
-                <div className="pagination d-flex justify-content-center mb-1">
-                    {Array.from({ length: totalPages }).map((_, index) => (
-                        <button
-                            key={index}
-                            type="button"
-                            className={`tablePageBtn btn btn-sm mx-1 ${pagination.pageIndex === index ? ' activePage' : ''}`}
-                            onClick={() => table.setPageIndex(index)}
-                        >
-                            {index + 1}
-                        </button>
-                    ))}
-                </div>
-            )}
+            <Pagination
+                pageIndex={pagination.pageIndex}
+                pageCount={totalPages}
+                totalItems={data.length}
+                pageSize={pagination.pageSize}
+                onPageChange={(idx) => setPagination((prev) => ({ ...prev, pageIndex: idx }))}
+                onPageSizeChange={(size) => setPagination({ pageIndex: 0, pageSize: size })}
+                pageSizeOptions={pageSizeOptions}
+            />
         </div>
     );
 }

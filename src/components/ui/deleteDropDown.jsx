@@ -10,7 +10,9 @@ import {
   Button,
 } from 'reactstrap';
 
-export default function DeleteDropDown({ direction, deleteFunction, data, toggle, isOpen, isIcon, secondBtn, afterDelete }) {
+export default function DeleteDropDown({
+  direction, deleteFunction, data, toggle, isOpen, isIcon, secondBtn, afterDelete, label, buttonColor = 'secondary',
+}) {
   const dispatch = useDispatch();
   const { t } = useTranslation();
 
@@ -20,7 +22,7 @@ export default function DeleteDropDown({ direction, deleteFunction, data, toggle
         <DropdownToggle tag="span" data-toggle="dropdown" aria-expanded={isOpen} className="dropDownBtn d-flex align-items-center justify-content-center">
             {isIcon ? <FontAwesomeIcon icon="fa-solid fa-trash-can" />
               :
-              <Button type="button" color="secondary">{t("delete")}</Button>
+              <Button type="button" color={buttonColor}>{label || t("delete")}</Button>
             }
         </DropdownToggle>
         <DropdownMenu className='w-auto'>

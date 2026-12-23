@@ -15,9 +15,12 @@ import {
 import TableList from '../../components/ui/tables/TableList';
 import TransactionModal from '../../components/Modals/TransactionModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import DeleteDropDown from '../../components/ui/deleteDropDown';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
-import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
+import {
+  getAllTransactionsRequest, bulkDeleteTransactionsRequest,
+} from '../../redux/transactions/transactionsReducer';
 import {
   getAllRecurringRequest, applyRecurringRequest, clearRecurringApplied,
 } from '../../redux/recurring/recurringReducer';
@@ -53,6 +56,23 @@ export default function TransactionsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [defaultType, setDefaultType] = useState('expense');
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedIds([]);
+    setBulkDeleteOpen(false);
+  }, [monthFilter, accountFilter, typeFilter, categoryFilter, search]);
+
+  useEffect(() => {
+    // Drop deleted transactions from the current selection.
+    setSelectedIds((prev) => {
+      if (prev.length === 0) return prev;
+      const existing = new Set(transactions.map((tx) => String(tx._id)));
+      const next = prev.filter((id) => existing.has(String(id)));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [transactions]);
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -312,11 +332,36 @@ export default function TransactionsPage() {
         <Col xs={12}>
           <Card className="border-0 shadow-sm">
             <CardBody className="p-0">
+              {selectedIds.length > 0 && (
+                <div className="bulkBar d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+                  <span className="fw-semibold small">
+                    {t('bulk_selected_count', { count: selectedIds.length })}
+                  </span>
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <Button size="sm" color="light" onClick={() => setSelectedIds([])}>
+                      {t('clear_selection')}
+                    </Button>
+                    <DeleteDropDown
+                      direction="up"
+                      buttonColor="danger"
+                      label={t('bulk_delete_selected', { count: selectedIds.length })}
+                      deleteFunction={bulkDeleteTransactionsRequest}
+                      data={selectedIds}
+                      isOpen={bulkDeleteOpen}
+                      toggle={() => setBulkDeleteOpen((prev) => !prev)}
+                      afterDelete={() => { setSelectedIds([]); setBulkDeleteOpen(false); }}
+                    />
+                  </div>
+                </div>
+              )}
               <TableList
                 data={tableData}
                 columns={columns}
                 onRowClick={openEdit}
                 emptyText={loading ? t('loading') : t('transactions_empty')}
+                selectable
+                selectedRowIds={selectedIds}
+                onSelectionChange={setSelectedIds}
               />
             </CardBody>
           </Card>

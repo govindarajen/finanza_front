@@ -9,6 +9,8 @@ import {
   updateTransactionSuccess,
   deleteTransactionRequest,
   deleteTransactionSuccess,
+  bulkDeleteTransactionsRequest,
+  bulkDeleteTransactionsSuccess,
   transactionsRequestFailure,
 } from './transactionsReducer';
 
@@ -66,9 +68,24 @@ function* deleteTransactionSaga(action) {
   }
 }
 
+function* bulkDeleteTransactionsSaga(action) {
+  try {
+    const ids = action.payload || [];
+    const response = yield call([apiClient, apiClient.post], '/transactions/bulk-delete', { ids });
+    if (response.status === 200) {
+      yield put(bulkDeleteTransactionsSuccess(response.data.deletedIds || ids));
+    } else {
+      yield put(transactionsRequestFailure('Failed to delete transactions'));
+    }
+  } catch (error) {
+    yield put(transactionsRequestFailure(error.response?.data?.error || error.message || 'Failed to delete transactions'));
+  }
+}
+
 export default function* transactionsSaga() {
   yield takeLatest(getAllTransactionsRequest.type, getAllTransactionsSaga);
   yield takeLatest(createTransactionRequest.type, createTransactionSaga);
   yield takeLatest(updateTransactionRequest.type, updateTransactionSaga);
   yield takeLatest(deleteTransactionRequest.type, deleteTransactionSaga);
+  yield takeLatest(bulkDeleteTransactionsRequest.type, bulkDeleteTransactionsSaga);
 }

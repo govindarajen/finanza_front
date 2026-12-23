@@ -29,6 +29,7 @@ import {
 } from '../../redux/admin/adminReducer';
 import { isAdmin } from '../../helpers/configs';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import Pagination from '../../components/ui/Pagination';
 
 const emptyCreateForm = {
   fullName: '',
@@ -66,6 +67,17 @@ export default function AdminPanel() {
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState({ fullName: '', username: '', email: '', profession: '', groupId: '' });
   const [previewLink, setPreviewLink] = useState('');
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
+  const userList = users || [];
+  const pageCount = Math.max(1, Math.ceil(userList.length / pageSize));
+  const pagedUsers = userList.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
+
+  useEffect(() => {
+    const maxPage = Math.max(0, Math.ceil(userList.length / pageSize) - 1);
+    if (pageIndex > maxPage) setPageIndex(maxPage);
+  }, [userList.length, pageIndex, pageSize]);
 
   useEffect(() => {
     if (hasAccount && !isUserAdmin) {
@@ -274,7 +286,7 @@ export default function AdminPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(users || []).map((user) => {
+                      {pagedUsers.map((user) => {
                         const banned = !!user.IsBan;
                         const isSelf = user._id === account._id;
                         return (
@@ -369,6 +381,16 @@ export default function AdminPanel() {
                     </tbody>
                   </Table>
                 </div>
+              )}
+              {userList.length > 0 && (
+                <Pagination
+                  pageIndex={pageIndex}
+                  pageCount={pageCount}
+                  totalItems={userList.length}
+                  pageSize={pageSize}
+                  onPageChange={setPageIndex}
+                  onPageSizeChange={(size) => { setPageSize(size); setPageIndex(0); }}
+                />
               )}
             </CardBody>
           </Card>

@@ -480,5 +480,15 @@
   "objectives_channelEmail": "Email",
   "objectives_channelEmailHelp": "Receive the reminder by email at {{email}}.",
   "objectives_noEmailConfigured": "No email configured: add an email in Settings to enable this channel.",
-  "objectives_rgpdNote": "GDPR: explicit consent per channel, can be disabled at any time. Data used only for this reminder."
+  "objectives_rgpdNote": "GDPR: explicit consent per channel, can be disabled at any time. Data used only for this reminder.",
+  "pagination_prev": "Previous page",
+  "pagination_next": "Next page",
+  "pagination_range": "{{from}}–{{to}} of {{total}}",
+  "pagination_rowsPerPage": "Rows per page",
+  "pagination_rowsOption": "{{count}} / page",
+  "bulk_delete_selected": "Delete ({{count}})",
+  "bulk_selected_count": "{{count}} selected",
+  "clear_selection": "Clear selection",
+  "select_all_page": "Select all rows on this page",
+  "select_row": "Select row"
 }

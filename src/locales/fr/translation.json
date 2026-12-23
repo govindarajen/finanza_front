@@ -496,5 +496,15 @@
   "objectives_channelEmail": "Email",
   "objectives_channelEmailHelp": "Recevoir le rappel par email à {{email}}.",
   "objectives_noEmailConfigured": "Aucun email configuré : ajoutez un email dans Paramètres pour activer ce canal.",
-  "objectives_rgpdNote": "RGPD : consentement explicite par canal, désactivable à tout moment. Données utilisées uniquement pour ce rappel."
+  "objectives_rgpdNote": "RGPD : consentement explicite par canal, désactivable à tout moment. Données utilisées uniquement pour ce rappel.",
+  "pagination_prev": "Page précédente",
+  "pagination_next": "Page suivante",
+  "pagination_range": "{{from}}–{{to}} sur {{total}}",
+  "pagination_rowsPerPage": "Lignes par page",
+  "pagination_rowsOption": "{{count}} / page",
+  "bulk_delete_selected": "Supprimer ({{count}})",
+  "bulk_selected_count": "{{count}} élément(s) sélectionné(s)",
+  "clear_selection": "Tout désélectionner",
+  "select_all_page": "Sélectionner tous les éléments de la page",
+  "select_row": "Sélectionner la ligne"
 }

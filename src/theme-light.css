@@ -497,3 +497,12 @@ html[data-theme="light"] .installAppBtn:hover {
 html[data-theme="light"] .app-sidebar.open {
     box-shadow: 24px 0 60px rgba(15, 23, 42, 0.16) !important;
 }
+
+html[data-theme="light"] .bulkBar {
+    background: rgba(37, 99, 235, 0.05);
+    border-bottom-color: #E2E8F0;
+}
+
+html[data-theme="light"] .tablePagination {
+    border-top-color: #E2E8F0;
+}

@@ -1998,3 +1998,37 @@ code {
         line-height: 1.25;
     }
 }
+
+/* Pagination + bulk selection */
+.tablePagination {
+    padding: 12px 16px;
+    border-top: 1px solid var(--fz-border);
+}
+
+.tablePagination .tablePageBtn {
+    min-width: 32px;
+    padding: 0.25rem 0.45rem !important;
+    font-size: 0.78rem !important;
+}
+
+.pagination-size {
+    width: auto !important;
+    min-width: 96px;
+    padding: 0.25rem 1.8rem 0.25rem 0.6rem !important;
+    font-size: 0.78rem !important;
+}
+
+.select-col {
+    width: 42px;
+    text-align: center;
+}
+
+.select-col .form-check-input {
+    cursor: pointer;
+    margin: 0;
+}
+
+.bulkBar {
+    background: rgba(59, 130, 246, 0.07);
+    border-bottom: 1px solid var(--fz-border);
+}

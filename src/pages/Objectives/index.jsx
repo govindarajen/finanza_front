@@ -21,6 +21,7 @@ import {
   createTotaleObbRequest,
   updateTotaleObbRequest,
   deleteTotaleObbRequest,
+  bulkDeleteTotaleObbRequest,
   clearTotaleObbError,
 } from '../../redux/totaleObb/totaleObbReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
@@ -32,6 +33,7 @@ import { formatMoney, computeStatsBalanceAt, dateInMonth } from '../../helpers/f
 import { subscribeToPush, unsubscribeFromPush } from '../../helpers/push';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import DeleteDropDown from '../../components/ui/deleteDropDown';
+import Pagination from '../../components/ui/Pagination';
 
 ChartJS.register(Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
@@ -95,6 +97,10 @@ export default function ObjectivesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [autoFilledAfter, setAutoFilledAfter] = useState(false);
   const [filtersReady, setFiltersReady] = useState(false);
   const reminderOpenedRef = useRef(false);
@@ -174,6 +180,49 @@ export default function ObjectivesPage() {
         return new Date(a.createdAt) - new Date(b.createdAt);
       });
   }, [entries, selectedYear]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const pagedRows = useMemo(
+    () => rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+    [rows, pageIndex, pageSize]
+  );
+  const selectedSet = useMemo(() => new Set(selectedIds.map(String)), [selectedIds]);
+
+  useEffect(() => {
+    setPageIndex(0);
+    setSelectedIds([]);
+    setBulkDeleteOpen(false);
+  }, [selectedYear]);
+
+  useEffect(() => {
+    const maxPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+    if (pageIndex > maxPage) setPageIndex(maxPage);
+  }, [rows.length, pageIndex, pageSize]);
+
+  const allPageSelected = pagedRows.length > 0
+    && pagedRows.every((row) => selectedSet.has(String(row._id)));
+
+  const toggleSelectRow = (id) => {
+    setSelectedIds((prev) => (
+      prev.some((x) => String(x) === String(id))
+        ? prev.filter((x) => String(x) !== String(id))
+        : [...prev, id]
+    ));
+  };
+
+  const toggleSelectPage = () => {
+    const ids = pagedRows.map((row) => row._id);
+    if (allPageSelected) {
+      const keys = new Set(ids.map(String));
+      setSelectedIds((prev) => prev.filter((id) => !keys.has(String(id))));
+    } else {
+      setSelectedIds((prev) => {
+        const map = new Map(prev.map((id) => [String(id), id]));
+        ids.forEach((id) => map.set(String(id), id));
+        return [...map.values()];
+      });
+    }
+  };
 
   const yearIndex = years.findIndex((year) => String(year) === String(selectedYear));
   const goYear = (delta) => {
@@ -720,10 +769,41 @@ export default function ObjectivesPage() {
               <Card className="dashboard-card border-0 shadow-sm">
                 <CardBody className="p-4">
                   <h5 className="fw-bold mb-3">{t('objectives_tableTitle')} {selectedYear}</h5>
+                  {selectedIds.length > 0 && (
+                    <div className="bulkBar d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 mb-3 rounded">
+                      <span className="fw-semibold small">
+                        {t('bulk_selected_count', { count: selectedIds.length })}
+                      </span>
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <Button size="sm" color="light" onClick={() => setSelectedIds([])}>
+                          {t('clear_selection')}
+                        </Button>
+                        <DeleteDropDown
+                          direction="up"
+                          buttonColor="danger"
+                          label={t('bulk_delete_selected', { count: selectedIds.length })}
+                          deleteFunction={bulkDeleteTotaleObbRequest}
+                          data={selectedIds}
+                          isOpen={bulkDeleteOpen}
+                          toggle={() => setBulkDeleteOpen((prev) => !prev)}
+                          afterDelete={() => { setSelectedIds([]); setBulkDeleteOpen(false); }}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <div className="table-responsive table-scroll-wide">
                     <table className="table align-middle mb-0">
                       <thead>
                         <tr>
+                          <th className="select-col rounded-start">
+                            <input
+                              type="checkbox"
+                              className="form-check-input"
+                              checked={allPageSelected}
+                              onChange={toggleSelectPage}
+                              aria-label={t('select_all_page')}
+                            />
+                          </th>
                           <th>{t('stats_colMonth')}</th>
                           <th className="text-end">{t('objectives_objective')}</th>
                           <th className="text-end">{t('objectives_actualBeforeLabel', { day: preWithdrawalDay })}</th>
@@ -737,14 +817,14 @@ export default function ObjectivesPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.length === 0 && (
+                        {pagedRows.length === 0 && (
                           <tr>
-                            <td colSpan={10} className="text-center text-muted py-4">
+                            <td colSpan={11} className="text-center text-muted py-4">
                               {t('objectives_noYearRows')}
                             </td>
                           </tr>
                         )}
-                        {rows.map((row) => {
+                        {pagedRows.map((row) => {
                           const objective = toNumber(row.objective);
                           const actual10 = toNumber(row.actual10);
                           const hasBoth = objective !== null && actual10 !== null;
@@ -752,6 +832,15 @@ export default function ObjectivesPage() {
                           const notes = notesOf(row);
                           return (
                             <tr key={row._id}>
+                              <td className="select-col">
+                                <input
+                                  type="checkbox"
+                                  className="form-check-input"
+                                  checked={selectedSet.has(String(row._id))}
+                                  onChange={() => toggleSelectRow(row._id)}
+                                  aria-label={t('select_row')}
+                                />
+                              </td>
                               <td className="fw-semibold">{monthLabelOf(row)}</td>
                               <td className="text-end">{displayValue(row.objective)}</td>
                               <td className="text-end">{displayValue(row.actual7)}</td>
@@ -793,6 +882,14 @@ export default function ObjectivesPage() {
                       </tbody>
                     </table>
                   </div>
+                  <Pagination
+                    pageIndex={pageIndex}
+                    pageCount={pageCount}
+                    totalItems={rows.length}
+                    pageSize={pageSize}
+                    onPageChange={setPageIndex}
+                    onPageSizeChange={(size) => { setPageSize(size); setPageIndex(0); }}
+                  />
                 </CardBody>
               </Card>
             </Col>
@@ -951,6 +1048,7 @@ export default function ObjectivesPage() {
                 isOpen={isDeleteOpen}
                 toggle={() => setIsDeleteOpen((prev) => !prev)}
                 afterDelete={() => {
+                  setSelectedIds((prev) => prev.filter((id) => String(id) !== String(editingEntry?._id)));
                   closeModal();
                   toast.success(t('objectives_deleted'));
                 }}
