@@ -1,21 +1,37 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import {
-  Container, Row, Col, Card, CardBody, Spinner,
+  Container, Row, Col, Card, CardBody, Button, Input, FormGroup, Label,
+  Modal, ModalHeader, ModalBody, ModalFooter, Spinner,
 } from 'reactstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChartLine, faCalendarDays, faChevronLeft, faChevronRight,
+  faPlus, faPenToSquare, faBell,
 } from '@fortawesome/free-solid-svg-icons';
 import { Chart as ChartJS, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { Bar } from 'react-chartjs-2';
 
-import { getAllTotaleObbRequest } from '../../redux/totaleObb/totaleObbReducer';
+import {
+  getAllTotaleObbRequest,
+  createTotaleObbRequest,
+  updateTotaleObbRequest,
+  deleteTotaleObbRequest,
+  clearTotaleObbError,
+} from '../../redux/totaleObb/totaleObbReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
+import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
+import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
+import { updateUserPreferencesRequest } from '../../redux/users/userReducer';
 import { useThemeMode, getChartTheme } from '../../helpers/theme';
-import { formatMoney } from '../../helpers/finance';
+import { formatMoney, computeStatsBalanceAt, dateInMonth } from '../../helpers/finance';
+import { subscribeToPush, unsubscribeFromPush } from '../../helpers/push';
+import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import DeleteDropDown from '../../components/ui/deleteDropDown';
 
 ChartJS.register(Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
@@ -28,23 +44,108 @@ function toNumber(value) {
   return null;
 }
 
+function parseFieldValue(value) {
+  const raw = String(value ?? '').trim();
+  if (raw === '') return null;
+  const normalized = raw.replace(/\s/g, '').replace(',', '.');
+  if (/^-?\d+(\.\d+)?$/.test(normalized)) return Number(normalized);
+  return raw;
+}
+
+function textValue(value) {
+  return value === null || value === undefined ? '' : String(value);
+}
+
 export default function ObjectivesPage() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const themeMode = useThemeMode();
   const chartTheme = getChartTheme(themeMode);
 
   const { entries } = useSelector((state) => state.totaleObb.value);
-  const { loading } = useSelector((state) => state.totaleObb);
+  const { loading, saving, error } = useSelector((state) => state.totaleObb);
   const { profile } = useSelector((state) => state.profile.value);
+  const { accounts } = useSelector((state) => state.accounts.value);
+  const accountsLoading = useSelector((state) => state.accounts.loading);
+  const { transactions } = useSelector((state) => state.transactions.value);
+  const transactionsLoading = useSelector((state) => state.transactions.loading);
+  const account = useSelector((state) => state.account.value || {});
+  const loadingPref = useSelector((state) => state.account.loadingPref);
   const currency = profile?.currency || 'EUR';
 
+  const savedPrefs = account.pref?.objectives || {};
+  const preWithdrawalDay = Math.min(Math.max(Number(savedPrefs.preWithdrawalDay) || 7, 1), 31);
+  const postWithdrawalDay = Math.min(Math.max(Number(savedPrefs.postWithdrawalDay) || 10, 1), 31);
+
+  const defaultPrefsForm = {
+    notificationEnabled: savedPrefs.notificationEnabled === true,
+    notificationDay: Number(savedPrefs.notificationDay) || 9,
+    preWithdrawalDay,
+    postWithdrawalDay,
+    pushEnabled: savedPrefs.pushEnabled !== undefined
+      ? savedPrefs.pushEnabled === true
+      : savedPrefs.notificationEnabled === true,
+    emailEnabled: savedPrefs.emailEnabled === true,
+  };
+
+  const [prefsForm, setPrefsForm] = useState(defaultPrefsForm);
   const [selectedYear, setSelectedYear] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [autoFilledAfter, setAutoFilledAfter] = useState(false);
+  const [filtersReady, setFiltersReady] = useState(false);
+  const reminderOpenedRef = useRef(false);
+  const [form, setForm] = useState({
+    year: new Date().getFullYear(),
+    monthNumber: '',
+    objective: '',
+    actual7: '',
+    actual10: '',
+    fe: '',
+    la: '',
+    cash: '',
+    note1: '',
+    note2: '',
+    note: '',
+  });
 
   useEffect(() => {
     dispatch(getProfileRequest());
+    dispatch(getAllAccountsRequest());
+    dispatch(getAllTransactionsRequest());
     dispatch(getAllTotaleObbRequest());
+    setFiltersReady(true);
   }, [dispatch]);
+
+  useEffect(() => {
+    setPrefsForm({
+      notificationEnabled: savedPrefs.notificationEnabled === true,
+      notificationDay: Number(savedPrefs.notificationDay) || 9,
+      preWithdrawalDay: Math.min(Math.max(Number(savedPrefs.preWithdrawalDay) || 7, 1), 31),
+      postWithdrawalDay: Math.min(Math.max(Number(savedPrefs.postWithdrawalDay) || 10, 1), 31),
+      pushEnabled: savedPrefs.pushEnabled !== undefined
+        ? savedPrefs.pushEnabled === true
+        : savedPrefs.notificationEnabled === true,
+      emailEnabled: savedPrefs.emailEnabled === true,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    savedPrefs.notificationEnabled,
+    savedPrefs.notificationDay,
+    savedPrefs.preWithdrawalDay,
+    savedPrefs.postWithdrawalDay,
+    savedPrefs.pushEnabled,
+    savedPrefs.emailEnabled,
+  ]);
+
+  useEffect(() => {
+    if (!error) return;
+    toast.error(error);
+    dispatch(clearTotaleObbError());
+  }, [error, dispatch]);
 
   const years = useMemo(
     () => [...new Set(entries.map((entry) => Number(entry.year)))]
@@ -111,12 +212,225 @@ export default function ObjectivesPage() {
     return number !== null ? formatMoney(number, currency) : String(value);
   };
 
+  const displayFe = (row) => {
+    const after = toNumber(row.actual10);
+    const before = toNumber(row.actual7);
+    if (after !== null && before !== null) return formatMoney(after - before, currency);
+    return displayValue(row.fe);
+  };
+
   const notesOf = (row) => [row.note1, row.note2, row.note].filter(Boolean).join(' · ');
+
+  const monthLabelOf = (row) => {
+    if (row.monthNumber) return t(`month_${row.monthNumber}`);
+    return row.month || '—';
+  };
+
+  const statsBalanceFor = (year, monthNumber) => {
+    if (!year || !monthNumber) return null;
+    const date = dateInMonth(Number(year), Number(monthNumber), postWithdrawalDay);
+    return { date, value: computeStatsBalanceAt(accounts, transactions, date) };
+  };
+
+  const getEmptyForm = (year) => ({
+    year: year || selectedYear || new Date().getFullYear(),
+    monthNumber: '',
+    objective: '',
+    actual7: '',
+    actual10: '',
+    fe: '',
+    la: '',
+    cash: '',
+    note1: '',
+    note2: '',
+    note: '',
+  });
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingEntry(null);
+    setIsDeleteOpen(false);
+    setAutoFilledAfter(false);
+  };
+
+  const openNewEntry = (overrides = {}) => {
+    const year = overrides.year || selectedYear || new Date().getFullYear();
+    const monthNumber = overrides.monthNumber ?? '';
+    setEditingEntry(null);
+    setIsDeleteOpen(false);
+    setForm({
+      ...getEmptyForm(year),
+      monthNumber,
+      actual10: overrides.actual10 !== undefined && overrides.actual10 !== null ? String(overrides.actual10) : '',
+    });
+    setAutoFilledAfter(overrides.autoFilled === true);
+    setModalOpen(true);
+  };
+
+  const openEditEntry = (row, options = {}) => {
+    const year = row.year ?? selectedYear ?? new Date().getFullYear();
+    const monthNumber = row.monthNumber ?? '';
+    let actual10Value = textValue(row.actual10);
+    let autoFilled = false;
+    if (options.prefillAfter && actual10Value.trim() === '') {
+      const stats = statsBalanceFor(year, monthNumber);
+      if (stats) {
+        actual10Value = String(stats.value);
+        autoFilled = true;
+      }
+    }
+    setEditingEntry(row);
+    setIsDeleteOpen(false);
+    setForm({
+      year,
+      monthNumber,
+      objective: textValue(row.objective),
+      actual7: textValue(row.actual7),
+      actual10: actual10Value,
+      fe: textValue(row.fe),
+      la: textValue(row.la),
+      cash: textValue(row.cash),
+      note1: row.note1 || '',
+      note2: row.note2 || '',
+      note: row.note || '',
+    });
+    setAutoFilledAfter(autoFilled);
+    setModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (searchParams.get('reminder') !== '1' || reminderOpenedRef.current) return;
+    if (!filtersReady || loading || accountsLoading || transactionsLoading) return;
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthNumber = now.getMonth() + 1;
+    const existing = entries.find(
+      (entry) => Number(entry.year) === year && Number(entry.monthNumber) === monthNumber
+    );
+    if (existing) {
+      openEditEntry(existing, { prefillAfter: true });
+    } else {
+      const stats = statsBalanceFor(year, monthNumber);
+      openNewEntry({
+        year,
+        monthNumber,
+        actual10: stats ? stats.value : '',
+        autoFilled: true,
+      });
+    }
+    reminderOpenedRef.current = true;
+    navigate('/objectives', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, filtersReady, loading, accountsLoading, transactionsLoading, entries]);
+
+  const handleSavePrefs = async () => {
+    const clampDay = (value) => Math.min(31, Math.max(1, Number(value) || 1));
+    const prefs = {
+      notificationEnabled: !!prefsForm.notificationEnabled,
+      notificationDay: clampDay(prefsForm.notificationDay),
+      preWithdrawalDay: clampDay(prefsForm.preWithdrawalDay),
+      postWithdrawalDay: clampDay(prefsForm.postWithdrawalDay),
+      pushEnabled: !!prefsForm.pushEnabled,
+      emailEnabled: !!prefsForm.emailEnabled,
+    };
+
+    if (prefs.notificationEnabled && prefs.emailEnabled && !account.email) {
+      toast.error(t('objectives_noEmailConfigured'));
+      return;
+    }
+
+    let pushEnabled = !!prefs.pushEnabled;
+
+    if (prefs.notificationEnabled && pushEnabled) {
+      if ('Notification' in window) {
+        if (Notification.permission === 'default') {
+          try {
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+              toast.warning(t('objectives_notificationDenied'));
+              pushEnabled = false;
+            }
+          } catch (e) {
+            pushEnabled = false;
+          }
+        } else if (Notification.permission !== 'granted') {
+          toast.warning(t('objectives_notificationDenied'));
+          pushEnabled = false;
+        }
+      }
+      if (pushEnabled) {
+        if (import.meta.env.PROD) {
+          try {
+            await subscribeToPush();
+          } catch (err) {
+            console.warn('Push subscribe failed:', err);
+            toast.warning(t('objectives_pushError'));
+          }
+        } else {
+          toast.info(t('objectives_pushDevOnly'));
+        }
+      }
+    }
+
+    if ((!prefs.notificationEnabled || !pushEnabled) && import.meta.env.PROD) {
+      await unsubscribeFromPush();
+    }
+
+    dispatch(updateUserPreferencesRequest({
+      pref: { objectives: { ...prefs, pushEnabled } },
+    }));
+    toast.success(t('objectives_prefsSaved'));
+  };
+
+  const handleSaveEntry = () => {
+    const year = Number(form.year);
+    if (!Number.isFinite(year) || year <= 0) {
+      toast.error(t('objectives_yearRequired'));
+      return;
+    }
+    const monthNumber = form.monthNumber ? Number(form.monthNumber) : null;
+    const beforeValue = parseFieldValue(form.actual7);
+    const afterValue = parseFieldValue(form.actual10);
+    const numBefore = toNumber(beforeValue);
+    const numAfter = toNumber(afterValue);
+    const computedFe = (numBefore !== null && numAfter !== null) ? numAfter - numBefore : null;
+    const payload = {
+      year,
+      month: monthNumber ? t(`month_${monthNumber}`) : '',
+      monthNumber,
+      objective: parseFieldValue(form.objective),
+      actual7: beforeValue,
+      actual10: afterValue,
+      fe: computedFe,
+      la: parseFieldValue(form.la),
+      cash: parseFieldValue(form.cash),
+      note1: form.note1 || '',
+      note2: form.note2 || '',
+      note: form.note || '',
+    };
+
+    if (editingEntry?._id) {
+      dispatch(updateTotaleObbRequest({ entryId: editingEntry._id, entryData: payload }));
+    } else {
+      dispatch(createTotaleObbRequest(payload));
+    }
+    if (String(year) !== String(selectedYear)) setSelectedYear(String(year));
+    toast.success(autoFilledAfter ? t('objectives_savedWithStats') : t('objectives_saved'));
+    closeModal();
+  };
+
+  const formStatsAfter = statsBalanceFor(form.year, form.monthNumber);
+  const computedFePreview = (() => {
+    const after = toNumber(parseFieldValue(form.actual10));
+    const before = toNumber(parseFieldValue(form.actual7));
+    if (after === null || before === null) return '';
+    return `${after - before}`;
+  })();
 
   const chartRows = rows.filter((row) => toNumber(row.objective) !== null || toNumber(row.actual10) !== null);
 
   const chartData = {
-    labels: chartRows.map((row) => row.month || '—'),
+    labels: chartRows.map((row) => monthLabelOf(row)),
     datasets: [
       {
         label: t('objectives_objective'),
@@ -125,7 +439,7 @@ export default function ObjectivesPage() {
         borderRadius: 6,
       },
       {
-        label: t('objectives_actual10'),
+        label: t('objectives_actualAfterShort'),
         data: chartRows.map((row) => toNumber(row.actual10)),
         backgroundColor: chartTheme.income,
         borderRadius: 6,
@@ -156,10 +470,8 @@ export default function ObjectivesPage() {
     },
   };
 
-  const yearLabel = (year) => `${year}`;
-
   return (
-    <Container fluid className="dashboard-page px-3 px-md-4 py-4">
+    <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
       <Row className="mb-4">
         <Col xs={12}>
           <Card className="dashboard-header-card border-0 shadow-sm">
@@ -171,38 +483,155 @@ export default function ObjectivesPage() {
                 </h1>
                 <p className="text-muted mb-0">{t('objectives_subtitle')}</p>
               </div>
-              {years.length > 0 && (
-                <div className="d-flex align-items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light btn-sm"
-                    onClick={() => goYear(1)}
-                    disabled={yearIndex >= years.length - 1}
-                    aria-label={t('previousYear')}
-                  >
-                    <FontAwesomeIcon icon={faChevronLeft} />
-                  </button>
-                  <select
-                    className="form-select"
-                    style={{ width: 120 }}
-                    value={selectedYear || ''}
-                    onChange={(e) => setSelectedYear(e.target.value)}
-                  >
-                    {years.map((year) => (
-                      <option key={year} value={year}>{yearLabel(year)}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-light btn-sm"
-                    onClick={() => goYear(-1)}
-                    disabled={yearIndex <= 0}
-                    aria-label={t('nextYear')}
-                  >
-                    <FontAwesomeIcon icon={faChevronRight} />
-                  </button>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                {years.length > 0 && (
+                  <div className="d-flex align-items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-light btn-sm"
+                      onClick={() => goYear(1)}
+                      disabled={yearIndex >= years.length - 1}
+                      aria-label={t('previousYear')}
+                    >
+                      <FontAwesomeIcon icon={faChevronLeft} />
+                    </button>
+                    <select
+                      className="form-select"
+                      style={{ width: 120 }}
+                      value={selectedYear || ''}
+                      onChange={(e) => setSelectedYear(e.target.value)}
+                    >
+                      {years.map((year) => (
+                        <option key={year} value={year}>{year}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-light btn-sm"
+                      onClick={() => goYear(-1)}
+                      disabled={yearIndex <= 0}
+                      aria-label={t('nextYear')}
+                    >
+                      <FontAwesomeIcon icon={faChevronRight} />
+                    </button>
+                  </div>
+                )}
+                <div className="header-actions d-none d-md-flex">
+                  <Button color="primary" className="btn-custom" onClick={openNewEntry}>
+                    <FontAwesomeIcon icon={faPlus} className="me-2" />
+                    {t('objectives_addEntry')}
+                  </Button>
                 </div>
-              )}
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="mb-4">
+        <Col xs={12}>
+          <Card className="dashboard-card border-0 shadow-sm">
+            <CardBody className="p-4">
+              <h5 className="fw-bold mb-3">
+                <FontAwesomeIcon icon={faBell} className="me-2 text-primary" />
+                {t('objectives_prefsTitle')}
+              </h5>
+              <Row className="g-3 align-items-end">
+                <Col xl={3} md={6} xs={12}>
+                  <FormGroup switch className="mb-0">
+                    <Input
+                      type="switch"
+                      id="objectiveNotificationSwitch"
+                      checked={prefsForm.notificationEnabled}
+                      onChange={(e) => setPrefsForm({ ...prefsForm, notificationEnabled: e.target.checked })}
+                    />
+                    <Label check htmlFor="objectiveNotificationSwitch">
+                      {t('objectives_notificationEnabled')}
+                    </Label>
+                  </FormGroup>
+                </Col>
+                <Col xl={2} md={6} xs={4}>
+                  <Label>{t('objectives_notificationDay')}</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={prefsForm.notificationDay}
+                    onChange={(e) => setPrefsForm({ ...prefsForm, notificationDay: e.target.value })}
+                  />
+                </Col>
+                <Col xl={2} md={6} xs={4}>
+                  <Label>{t('objectives_preWithdrawalDay')}</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={prefsForm.preWithdrawalDay}
+                    onChange={(e) => setPrefsForm({ ...prefsForm, preWithdrawalDay: e.target.value })}
+                  />
+                </Col>
+                <Col xl={2} md={6} xs={4}>
+                  <Label>{t('objectives_postWithdrawalDay')}</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={prefsForm.postWithdrawalDay}
+                    onChange={(e) => setPrefsForm({ ...prefsForm, postWithdrawalDay: e.target.value })}
+                  />
+                </Col>
+                <Col xl={3} md={6} xs={12}>
+                  <Button color="primary" disabled={loadingPref} onClick={handleSavePrefs} className="w-100">
+                    {loadingPref ? <Spinner size="sm" /> : t('save')}
+                  </Button>
+                </Col>
+              </Row>
+
+              <Row className="g-3 mt-1 align-items-start">
+                <Col md={4} xs={12}>
+                  <FormGroup switch className="mb-0">
+                    <Input
+                      type="switch"
+                      id="objectivePushSwitch"
+                      checked={prefsForm.pushEnabled}
+                      disabled={!prefsForm.notificationEnabled}
+                      onChange={(e) => setPrefsForm({ ...prefsForm, pushEnabled: e.target.checked })}
+                    />
+                    <Label check htmlFor="objectivePushSwitch">
+                      {t('objectives_channelPush')}
+                    </Label>
+                  </FormGroup>
+                  <small className="text-muted d-block">{t('objectives_channelPushHelp')}</small>
+                </Col>
+                <Col md={4} xs={12}>
+                  <FormGroup switch className="mb-0">
+                    <Input
+                      type="switch"
+                      id="objectiveEmailSwitch"
+                      checked={prefsForm.emailEnabled}
+                      disabled={!prefsForm.notificationEnabled || !account.email}
+                      onChange={(e) => setPrefsForm({ ...prefsForm, emailEnabled: e.target.checked })}
+                    />
+                    <Label check htmlFor="objectiveEmailSwitch">
+                      {t('objectives_channelEmail')}
+                    </Label>
+                  </FormGroup>
+                  <small className="text-muted d-block">
+                    {account.email
+                      ? t('objectives_channelEmailHelp', { email: account.email })
+                      : t('objectives_noEmailConfigured')}
+                  </small>
+                </Col>
+                <Col md={4} xs={12}>
+                  <div className="alert mb-0 py-2 px-3 small">
+                    {t('objectives_rgpdNote')}
+                  </div>
+                </Col>
+              </Row>
+
+              <small className="text-muted d-block mt-2">
+                {t('objectives_prefsHelp', { day: prefsForm.notificationDay })}
+              </small>
             </CardBody>
           </Card>
         </Col>
@@ -291,22 +720,30 @@ export default function ObjectivesPage() {
               <Card className="dashboard-card border-0 shadow-sm">
                 <CardBody className="p-4">
                   <h5 className="fw-bold mb-3">{t('objectives_tableTitle')} {selectedYear}</h5>
-                  <div className="table-responsive">
+                  <div className="table-responsive table-scroll-wide">
                     <table className="table align-middle mb-0">
                       <thead>
                         <tr>
                           <th>{t('stats_colMonth')}</th>
                           <th className="text-end">{t('objectives_objective')}</th>
-                          <th className="text-end">{t('objectives_actual7')}</th>
-                          <th className="text-end">{t('objectives_actual10')}</th>
-                          <th className="text-end">{t('objectives_fe')}</th>
-                          <th className="text-end">{t('objectives_la')}</th>
+                          <th className="text-end">{t('objectives_actualBeforeLabel', { day: preWithdrawalDay })}</th>
+                          <th className="text-end">{t('objectives_actualAfterLabel', { day: postWithdrawalDay })}</th>
+                          <th className="text-end">{t('objectives_feFormula')}</th>
+                          <th className="text-end">{t('objectives_savings')}</th>
                           <th className="text-end">{t('objectives_cash')}</th>
                           <th className="text-center">{t('objectives_status')}</th>
                           <th>{t('objectives_notes')}</th>
+                          <th className="text-end">{t('actions')}</th>
                         </tr>
                       </thead>
                       <tbody>
+                        {rows.length === 0 && (
+                          <tr>
+                            <td colSpan={10} className="text-center text-muted py-4">
+                              {t('objectives_noYearRows')}
+                            </td>
+                          </tr>
+                        )}
                         {rows.map((row) => {
                           const objective = toNumber(row.objective);
                           const actual10 = toNumber(row.actual10);
@@ -315,13 +752,16 @@ export default function ObjectivesPage() {
                           const notes = notesOf(row);
                           return (
                             <tr key={row._id}>
-                              <td className="fw-semibold">{row.month || '—'}</td>
+                              <td className="fw-semibold">{monthLabelOf(row)}</td>
                               <td className="text-end">{displayValue(row.objective)}</td>
                               <td className="text-end">{displayValue(row.actual7)}</td>
-                              <td className={`text-end fw-semibold ${hasBoth ? (reached ? 'text-success' : 'text-danger') : ''}`}>
+                              <td
+                                className={`text-end fw-semibold ${hasBoth ? (reached ? 'text-success' : 'text-danger') : ''}`}
+                                title={t('objectives_actualAfterStaticHint')}
+                              >
                                 {displayValue(row.actual10)}
                               </td>
-                              <td className="text-end">{displayValue(row.fe)}</td>
+                              <td className="text-end">{displayFe(row)}</td>
                               <td className="text-end">{displayValue(row.la)}</td>
                               <td className="text-end">{displayValue(row.cash)}</td>
                               <td className="text-center">
@@ -336,6 +776,17 @@ export default function ObjectivesPage() {
                               <td style={{ minWidth: 200 }}>
                                 {notes ? <small>{notes}</small> : <span className="text-muted">—</span>}
                               </td>
+                              <td className="text-end">
+                                <Button
+                                  size="sm"
+                                  color="light"
+                                  onClick={() => openEditEntry(row)}
+                                  title={t('edit')}
+                                  aria-label={t('edit')}
+                                >
+                                  <FontAwesomeIcon icon={faPenToSquare} />
+                                </Button>
+                              </td>
                             </tr>
                           );
                         })}
@@ -348,6 +799,170 @@ export default function ObjectivesPage() {
           </Row>
         </>
       )}
+
+      <FloatingActionMenu
+        items={[
+          { key: 'add-entry', label: t('objectives_addEntry'), icon: faPlus, onClick: openNewEntry },
+        ]}
+      />
+
+      <Modal isOpen={modalOpen} toggle={closeModal} size="lg">
+        <ModalHeader toggle={closeModal}>
+          {editingEntry?._id ? t('objectives_editEntry') : t('objectives_addEntry')}
+        </ModalHeader>
+        <ModalBody>
+          <div className="row">
+            <FormGroup className="col-md-6">
+              <Label>{t('objectives_year')} *</Label>
+              <Input
+                type="number"
+                value={form.year}
+                onChange={(e) => setForm({ ...form, year: e.target.value })}
+              />
+            </FormGroup>
+            <FormGroup className="col-md-6">
+              <Label>{t('objectives_month')}</Label>
+              <Input
+                type="select"
+                value={form.monthNumber}
+                onChange={(e) => setForm({ ...form, monthNumber: e.target.value })}
+              >
+                <option value="">{t('objectives_noMonth')}</option>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                  <option key={month} value={month}>{t(`month_${month}`)}</option>
+                ))}
+              </Input>
+            </FormGroup>
+          </div>
+          <div className="row">
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_objective')}</Label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={form.objective}
+                onChange={(e) => setForm({ ...form, objective: e.target.value })}
+              />
+            </FormGroup>
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_actualBeforeLabel', { day: preWithdrawalDay })}</Label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={form.actual7}
+                onChange={(e) => setForm({ ...form, actual7: e.target.value })}
+              />
+            </FormGroup>
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_actualAfterLabel', { day: postWithdrawalDay })}</Label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={form.actual10}
+                onChange={(e) => setForm({ ...form, actual10: e.target.value, })}
+              />
+              {formStatsAfter && (
+                <div className="d-flex flex-wrap flex-column gap-1 mt-1">
+                  <small className="text-muted">
+                    {t('objectives_statsBalanceHint', {
+                      date: formStatsAfter.date,
+                      amount: formatMoney(formStatsAfter.value, currency),
+                    })}
+                  </small>
+                  <Button
+                    type="button"
+                    size="sm"
+                    color="light"
+                    className="align-self-start"
+                    onClick={() => {
+                      setForm({ ...form, actual10: String(formStatsAfter.value) });
+                      setAutoFilledAfter(true);
+                    }}
+                  >
+                    {t('objectives_useStatsBalance')}
+                  </Button>
+                </div>
+              )}
+            </FormGroup>
+          </div>
+          <div className="row">
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_feFormula')}</Label>
+              <Input
+                type="text"
+                value={computedFePreview === '' ? '—' : formatMoney(Number(computedFePreview), currency)}
+                readOnly
+                disabled
+              />
+              <small className="text-muted">{t('objectives_feHint')}</small>
+            </FormGroup>
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_savings')}</Label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={form.la}
+                onChange={(e) => setForm({ ...form, la: e.target.value })}
+              />
+            </FormGroup>
+            <FormGroup className="col-md-4">
+              <Label>{t('objectives_cash')}</Label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={form.cash}
+                onChange={(e) => setForm({ ...form, cash: e.target.value })}
+              />
+            </FormGroup>
+          </div>
+          <FormGroup>
+            <Label>{t('objectives_note1')}</Label>
+            <Input
+              type="text"
+              value={form.note1}
+              onChange={(e) => setForm({ ...form, note1: e.target.value })}
+            />
+          </FormGroup>
+          <FormGroup>
+            <Label>{t('objectives_note2')}</Label>
+            <Input
+              type="text"
+              value={form.note2}
+              onChange={(e) => setForm({ ...form, note2: e.target.value })}
+            />
+          </FormGroup>
+          <FormGroup>
+            <Label>{t('objectives_note')}</Label>
+            <Input
+              type="textarea"
+              rows={2}
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            />
+          </FormGroup>
+        </ModalBody>
+        <ModalFooter className="d-flex justify-content-between">
+          <div>
+            {editingEntry?._id && (
+              <DeleteDropDown
+                direction="up"
+                deleteFunction={deleteTotaleObbRequest}
+                data={editingEntry._id}
+                isOpen={isDeleteOpen}
+                toggle={() => setIsDeleteOpen((prev) => !prev)}
+                afterDelete={() => {
+                  closeModal();
+                  toast.success(t('objectives_deleted'));
+                }}
+              />
+            )}
+          </div>
+          <div className="d-flex gap-2">
+            <Button color="secondary" onClick={closeModal}>{t('cancel')}</Button>
+            <Button color="primary" disabled={saving} onClick={handleSaveEntry}>{t('save')}</Button>
+          </div>
+        </ModalFooter>
+      </Modal>
     </Container>
   );
 }

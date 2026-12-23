@@ -260,7 +260,7 @@ export default function AdminPanel() {
                   <Spinner />
                 </div>
               ) : (
-                <div className="table-responsive">
+                <div className="table-responsive table-scroll-wide">
                   <Table className="align-middle mb-0">
                     <thead>
                       <tr>

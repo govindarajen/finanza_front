@@ -1880,3 +1880,121 @@ code {
         }
     }
 }
+
+/* ============================================================
+   Mobile fixes — sidebar shadow, recurring cards, table scroll
+   ============================================================ */
+@media (max-width: 991.98px) {
+    .app-sidebar {
+        visibility: hidden;
+        box-shadow: none !important;
+        pointer-events: none;
+        transition: transform 0.25s ease, visibility 0.25s ease;
+    }
+
+    .app-sidebar.open {
+        visibility: visible;
+        pointer-events: auto;
+        box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5) !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .table-responsive {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+    }
+
+    .table-responsive > .table {
+        min-width: 560px;
+    }
+
+    .table-responsive.table-scroll-wide > .table {
+        min-width: 900px;
+    }
+
+    .tableListScroll {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tableListScroll .table {
+        min-width: 760px;
+        margin-bottom: 0;
+    }
+
+    .table-responsive::-webkit-scrollbar,
+    .tableListScroll::-webkit-scrollbar {
+        height: 5px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .recurring-rule-card {
+        padding: 12px !important;
+    }
+
+    .recurring-rule-top {
+        flex-wrap: wrap;
+    }
+
+    .recurring-rule-main {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .recurring-rule-icon {
+        width: 32px !important;
+        height: 32px !important;
+        font-size: 0.82rem;
+        flex-shrink: 0;
+    }
+
+    .recurring-rule-side {
+        width: 100%;
+        margin-top: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        text-align: left !important;
+    }
+
+    .recurring-rule-side .fw-bold {
+        font-size: 0.98rem;
+    }
+
+    .recurring-rule-side .recurring-date-pill {
+        margin-top: 0;
+        white-space: normal;
+        text-align: left;
+        line-height: 1.35;
+    }
+
+    .recurring-rule-actions {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .recurring-account-filter {
+        width: 100%;
+    }
+
+    .recurring-account-filter select {
+        flex: 1 1 auto;
+        min-width: 0 !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .table-scroll-wide thead th {
+        white-space: normal;
+        line-height: 1.25;
+    }
+}

@@ -30,6 +30,13 @@ export const monthShortLabel = (monthKey, locale = 'fr') => {
 
 export const daysInMonth = (year, monthNum) => new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
 
+/** Date YYYY-MM-DD for a day in a month, clamped to the month's last day. */
+export function dateInMonth(year, monthNum, day) {
+  const dim = daysInMonth(Number(year), Number(monthNum));
+  const safeDay = Math.min(Math.max(Number(day) || 1, 1), dim);
+  return `${year}-${pad2(monthNum)}-${pad2(safeDay)}`;
+}
+
 export const formatMoney = (amount, currency = 'EUR') => {
   const n = Number(amount) || 0;
   try {
@@ -116,6 +123,38 @@ export function filterRecurringForStats(recurring = [], accounts = []) {
   const excluded = getExcludedAccountIds(accounts);
   if (excluded.size === 0) return recurring;
   return recurring.filter((rule) => !excluded.has(rule.accountId));
+}
+
+/**
+ * Total balance (accounts included in statistics) as of a given date,
+ * using account initial balances + all transactions up to that date.
+ */
+export function computeStatsBalanceAt(accounts = [], transactions = [], dateStr) {
+  if (!dateStr) return 0;
+  const balances = {};
+  accounts.forEach((account) => {
+    balances[account._id] = Number(account.initialBalance) || 0;
+  });
+
+  transactions.forEach((tx) => {
+    const txDate = String(tx.date || '').slice(0, 10);
+    if (!txDate || txDate > dateStr) return;
+    const amount = Number(tx.amount) || 0;
+    const fromId = String(tx.accountId || '');
+    const toId = tx.toAccountId ? String(tx.toAccountId) : null;
+    if (tx.type === 'income') {
+      if (balances[fromId] !== undefined) balances[fromId] += amount;
+    } else if (tx.type === 'expense') {
+      if (balances[fromId] !== undefined) balances[fromId] -= amount;
+    } else if (tx.type === 'transfer') {
+      if (balances[fromId] !== undefined) balances[fromId] -= amount;
+      if (toId && balances[toId] !== undefined) balances[toId] += amount;
+    }
+  });
+
+  return accounts
+    .filter((account) => !account.isArchived && account.includeInStats !== false)
+    .reduce((sum, account) => sum + (balances[account._id] || 0), 0);
 }
 
 /** Compute the current balance of each account from transactions. */

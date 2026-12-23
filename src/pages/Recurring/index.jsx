@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faPlus, faRepeat, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
   faPenToSquare, faChevronLeft, faChevronRight, faCirclePlay, faCalendarDays,
+  faFilter,
 } from '@fortawesome/free-solid-svg-icons';
 
 import RecurringModal from '../../components/Modals/RecurringModal';
@@ -37,6 +38,7 @@ export default function RecurringPage() {
   const currency = profile?.currency || 'EUR';
 
   const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const [accountFilter, setAccountFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
   const [defaultType, setDefaultType] = useState('expense');
@@ -54,12 +56,31 @@ export default function RecurringPage() {
     dispatch(clearRecurringApplied());
   }, [lastApplied, dispatch, t]);
 
+  useEffect(() => {
+    if (accountFilter !== 'all' && accounts.length > 0 && !accounts.some((account) => account._id === accountFilter)) {
+      setAccountFilter('all');
+    }
+  }, [accounts, accountFilter]);
+
+  const filteredRecurring = useMemo(() => (
+    accountFilter === 'all'
+      ? recurring
+      : recurring.filter((rule) => rule.accountId === accountFilter)
+  ), [recurring, accountFilter]);
+
   const fixed = useMemo(
-    () => getMonthlyFixedTotals(recurring, selectedMonth),
-    [recurring, selectedMonth]
+    () => getMonthlyFixedTotals(filteredRecurring, selectedMonth),
+    [filteredRecurring, selectedMonth]
   );
-  const incomeRules = recurring.filter((rule) => rule.type === 'income');
-  const expenseRules = recurring.filter((rule) => rule.type === 'expense');
+  const incomeRules = filteredRecurring.filter((rule) => rule.type === 'income');
+  const expenseRules = filteredRecurring.filter((rule) => rule.type === 'expense');
+
+  const accountsByType = dictionary.accountTypes
+    .map((type) => ({
+      ...type,
+      accounts: accounts.filter((account) => !account.isArchived && account.type === type.value),
+    }))
+    .filter((group) => group.accounts.length > 0);
 
   const accountName = (id) => accounts.find((account) => account._id === id)?.name || t('noneAccount');
   const categoryName = (id) => categories.find((category) => category._id === id)?.name || t('noneCategory');
@@ -103,16 +124,16 @@ export default function RecurringPage() {
     const dates = occurrencesInMonth(rule, selectedMonth);
     const active = rule.active !== false;
     return (
-      <div key={rule._id} className={`p-3 rounded border mb-2 ${active ? '' : 'opacity-50 bg-light'}`}>
-        <div className="d-flex justify-content-between align-items-start gap-2">
-          <div className="d-flex align-items-center gap-2">
+      <div key={rule._id} className={`p-3 rounded border mb-2 recurring-rule-card ${active ? '' : 'opacity-50 bg-light'}`}>
+        <div className="d-flex justify-content-between align-items-start gap-2 recurring-rule-top">
+          <div className="d-flex align-items-center gap-2 recurring-rule-main">
             <span
-              className="d-inline-flex align-items-center justify-content-center rounded-circle"
+              className="d-inline-flex align-items-center justify-content-center rounded-circle recurring-rule-icon"
               style={{ width: 36, height: 36, backgroundColor: rule.type === 'income' ? '#84CC16' : '#FB7185', color: '#0B0F19' }}
             >
               <FontAwesomeIcon icon={faRepeat} />
             </span>
-            <div>
+            <div className="min-w-0">
               <div className="fw-bold">{rule.label}</div>
               <small className="text-muted">
                 {frequencyLabel(rule.frequency)} · {accountName(rule.accountId)}
@@ -120,7 +141,7 @@ export default function RecurringPage() {
               </small>
             </div>
           </div>
-          <div className="text-end">
+          <div className="text-end recurring-rule-side">
             <div className={`fw-bold ${rule.type === 'income' ? 'text-success' : 'text-danger'}`}>
               {rule.type === 'income' ? '+' : '-'}{formatMoney(rule.amount, currency)}
             </div>
@@ -139,7 +160,7 @@ export default function RecurringPage() {
             )}
           </div>
         </div>
-        <div className="d-flex justify-content-between align-items-center mt-2">
+        <div className="d-flex justify-content-between align-items-center mt-2 recurring-rule-actions">
           <div className="d-flex align-items-center gap-2">
             <Input
               type="switch"
@@ -182,6 +203,26 @@ export default function RecurringPage() {
                   <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
+                </div>
+                <div className="d-flex align-items-center gap-2 recurring-account-filter">
+                  <FontAwesomeIcon icon={faFilter} className="text-muted" />
+                  <select
+                    className="form-select"
+                    style={{ minWidth: 170 }}
+                    value={accountFilter}
+                    onChange={(e) => setAccountFilter(e.target.value)}
+                    aria-label={t('recurring_filterAccount')}
+                    title={t('recurring_filterAccount')}
+                  >
+                    <option value="all">{t('recurring_allAccounts')}</option>
+                    {accountsByType.map((group) => (
+                      <optgroup key={group.value} label={t(group.labelKey)}>
+                        {group.accounts.map((account) => (
+                          <option key={account._id} value={account._id}>{account.name}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
                 </div>
                 <div className="header-actions d-none d-md-flex flex-wrap gap-2">
                   <Button color="success" outline onClick={() => openNew('income')}>
@@ -257,12 +298,14 @@ export default function RecurringPage() {
                   <FontAwesomeIcon icon={faArrowTrendUp} className="me-2" />
                   {t('recurring_incomeTitle')}
                 </h5>
-                <Button size="sm" color="success" outline onClick={() => openNew('income')}>
+                <Button size="sm" color="success" outline className="d-none d-md-inline-flex" onClick={() => openNew('income')}>
                   <FontAwesomeIcon icon={faPlus} className="me-1" /> {t('add')}
                 </Button>
               </div>
               {incomeRules.length === 0 ? (
-                <p className="text-muted mb-0">{t('recurring_none_income')}</p>
+                <p className="text-muted mb-0">
+                  {accountFilter === 'all' ? t('recurring_none_income') : t('recurring_none_filtered')}
+                </p>
               ) : incomeRules.map(renderRule)}
             </CardBody>
           </Card>
@@ -275,12 +318,14 @@ export default function RecurringPage() {
                   <FontAwesomeIcon icon={faArrowTrendDown} className="me-2" />
                   {t('recurring_expenseTitle')}
                 </h5>
-                <Button size="sm" color="danger" outline onClick={() => openNew('expense')}>
+                <Button size="sm" color="danger" outline className="d-none d-md-inline-flex" onClick={() => openNew('expense')}>
                   <FontAwesomeIcon icon={faPlus} className="me-1" /> {t('add')}
                 </Button>
               </div>
               {expenseRules.length === 0 ? (
-                <p className="text-muted mb-0">{t('recurring_none_expense')}</p>
+                <p className="text-muted mb-0">
+                  {accountFilter === 'all' ? t('recurring_none_expense') : t('recurring_none_filtered')}
+                </p>
               ) : expenseRules.map(renderRule)}
             </CardBody>
           </Card>

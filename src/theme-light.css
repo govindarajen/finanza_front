@@ -493,3 +493,7 @@ html[data-theme="light"] .installAppBtn:hover {
     border-color: #65A30D;
     color: #3F6212;
 }
+
+html[data-theme="light"] .app-sidebar.open {
+    box-shadow: 24px 0 60px rgba(15, 23, 42, 0.16) !important;
+}

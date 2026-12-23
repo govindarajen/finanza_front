@@ -58,8 +58,9 @@ export default function TableList({ data = [], columns = [], onRowClick, emptyTe
 
     return (
         <div className="tableList mb-1">
-            <table className="table">
-                <thead>
+            <div className="tableListScroll">
+                <table className="table">
+                    <thead>
                     {table.getHeaderGroups().map((headerGroup) => (
                         <tr key={headerGroup.id}>
                             {headerGroup.headers.map((header, index) => (
@@ -90,6 +91,7 @@ export default function TableList({ data = [], columns = [], onRowClick, emptyTe
                     ))}
                 </tbody>
             </table>
+            </div>
             {totalPages > 1 && (
                 <div className="pagination d-flex justify-content-center mb-1">
                     {Array.from({ length: totalPages }).map((_, index) => (

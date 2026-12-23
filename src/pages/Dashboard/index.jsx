@@ -534,7 +534,7 @@ export default function Dashboard() {
                           {moment(group.date).locale(locale.startsWith('en') ? 'en' : 'fr').format('MMM')}
                         </span>
                       </div>
-                      <div className="flex-grow-1 d-flex flex-column gap-2">
+                      <div className="flex-grow-1 min-w-0 d-flex flex-column gap-2">
                         {group.events.map((event) => {
                           const isIncome = event.type === 'income';
                           const isExpense = event.type === 'expense';

@@ -473,7 +473,7 @@ export default function StatsPage() {
                 <FontAwesomeIcon icon={faChartPie} className="text-primary" />
                 <h5 className="fw-bold mb-0">{t('stats_bilanTitle')} {selectedYear}</h5>
               </div>
-              <div className="table-responsive">
+              <div className="table-responsive table-scroll-wide">
                 <table className="table align-middle mb-0">
                   <thead>
                     <tr>

@@ -1,5 +1,5 @@
 /* FINANZA PWA service worker */
-const CACHE_NAME = 'finanza-shell-v1';
+const CACHE_NAME = 'finanza-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -61,4 +61,41 @@ self.addEventListener('fetch', (event) => {
       }).catch(() => caches.match('/index.html'));
     })
   );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  const url = event.notification?.data?.url || '/objectives?reminder=1';
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          if (typeof client.navigate === 'function') {
+            client.navigate(url).catch(() => {});
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+      return null;
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || 'FINANZA';
+  const options = {
+    body: data.body || '',
+    icon: data.icon || '/icons/icon-192.png',
+    badge: data.badge || '/icons/icon-192.png',
+    tag: data.tag || 'finanza-objectives-reminder',
+    data: { url: data.url || '/objectives?reminder=1' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });
