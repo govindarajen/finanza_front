@@ -506,3 +506,9 @@ html[data-theme="light"] .bulkBar {
 html[data-theme="light"] .tablePagination {
     border-top-color: #E2E8F0;
 }
+
+html[data-theme="light"] .recurring-date-pill.transfer {
+    background: rgba(37, 99, 235, 0.08);
+    border-color: rgba(37, 99, 235, 0.28);
+    color: #1D4ED8;
+}

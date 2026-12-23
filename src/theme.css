@@ -134,8 +134,19 @@ a {
 .dashboard-page .dashboard-header-card {
     background: linear-gradient(120deg, rgba(17, 26, 46, 0.95) 0%, rgba(13, 21, 38, 0.95) 65%, rgba(37, 99, 235, 0.16) 100%) !important;
     border: 1px solid var(--fz-border) !important;
-    border-radius: 18px !important;
+    border-radius: 14px !important;
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28) !important;
+}
+
+.dashboard-page.py-4 {
+    padding-top: 0.85rem !important;
+    padding-bottom: 0.85rem !important;
+}
+
+/* Compact page headers: title left, actions right, less vertical space */
+.dashboard-page .dashboard-header-card .card-body {
+    padding: 0.65rem 1rem !important;
+    gap: 0.5rem 0.75rem !important;
 }
 
 .dashboard-page .dashboard-header-card .display-6,
@@ -143,6 +154,25 @@ a {
     color: var(--fz-text) !important;
     letter-spacing: -0.02em;
     font-weight: 800 !important;
+    font-size: 1.4rem !important;
+    line-height: 1.15 !important;
+    margin-bottom: 0.1rem !important;
+}
+
+.dashboard-page .dashboard-header-card p {
+    font-size: 0.78rem;
+    line-height: 1.25;
+}
+
+.dashboard-page .dashboard-header-card .btn {
+    padding: 0.32rem 0.65rem !important;
+    font-size: 0.82rem !important;
+}
+
+.dashboard-page .dashboard-header-card .form-control,
+.dashboard-page .dashboard-header-card .form-select {
+    padding: 0.3rem 0.6rem !important;
+    font-size: 0.82rem !important;
 }
 
 .dashboard-page .dashboard-card {
@@ -426,13 +456,13 @@ label {
     text-transform: uppercase;
     border-bottom: 1px solid var(--fz-border);
     background: transparent;
-    padding: 14px 16px;
+    padding: 8px 12px;
     white-space: nowrap;
 }
 
 .table tbody td {
     border-color: var(--fz-border);
-    padding: 13px 16px;
+    padding: 6px 12px;
     vertical-align: middle;
     color: var(--fz-text-2);
 }
@@ -2001,7 +2031,7 @@ code {
 
 /* Pagination + bulk selection */
 .tablePagination {
-    padding: 12px 16px;
+    padding: 8px 12px;
     border-top: 1px solid var(--fz-border);
 }
 
@@ -2041,4 +2071,25 @@ code {
         width: 100%;
         min-width: 0 !important;
     }
+}
+
+/* Recurring automatic transfer pill */
+.recurring-date-pill.transfer {
+    background: rgba(59, 130, 246, 0.12);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #93C5FD;
+}
+
+/* Recurring tables */
+.recurring-table-card .tableListScroll .table {
+    margin-bottom: 0;
+}
+
+.recurring-table-card .tablePagination {
+    padding-bottom: 14px;
+}
+
+.tableList .recurring-date-pill {
+    margin-top: 0;
+    padding: 3px 8px;
 }

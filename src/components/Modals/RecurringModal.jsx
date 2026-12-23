@@ -32,6 +32,7 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
   const [startDate, setStartDate] = useState(todayStr());
   const [endDate, setEndDate] = useState('');
   const [accountId, setAccountId] = useState('');
+  const [toAccountId, setToAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [note, setNote] = useState('');
   const [active, setActive] = useState(true);
@@ -41,7 +42,8 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
     if (!isOpen) return;
     setIsDeleteOpen(false);
     if (data?._id) {
-      setType(data.type || 'expense');
+      const mode = data.type || 'expense';
+      setType(mode);
       setLabel(data.label || '');
       setAmount(data.amount ?? '');
       setFrequency(data.frequency || 'monthly');
@@ -50,12 +52,20 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
       setStartDate(String(data.startDate || todayStr()).slice(0, 10));
       setEndDate(data.endDate ? String(data.endDate).slice(0, 10) : '');
       setAccountId(data.accountId || '');
+      const savedTo = data.toAccountId || '';
+      setToAccountId(savedTo);
+      if (mode === 'transfer' && (!savedTo || savedTo === data.accountId)) {
+        const other = activeAccounts.find((account) => account._id !== data.accountId)?._id || '';
+        setToAccountId(other);
+      }
       setCategoryId(data.categoryId || '');
       setNote(data.note || '');
       setActive(data.active !== false);
     } else {
       const now = moment();
-      setType(defaultType || 'expense');
+      const mode = defaultType || 'expense';
+      const first = activeAccounts[0]?._id || '';
+      setType(mode);
       setLabel('');
       setAmount('');
       setFrequency('monthly');
@@ -63,22 +73,56 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
       setMonthOfYear(now.month() + 1);
       setStartDate(todayStr());
       setEndDate('');
-      setAccountId(activeAccounts[0]?._id || '');
+      setAccountId(first);
+      setToAccountId(
+        mode === 'transfer'
+          ? (activeAccounts.find((account) => account._id !== first)?._id || '')
+          : ''
+      );
       setCategoryId('');
       setNote('');
       setActive(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, data, defaultType]);
 
+  // Auto-select accounts once loaded if the modal was opened before accounts/categories arrived.
   useEffect(() => {
     if (!isOpen || data?._id) return;
     const active = accounts.filter((account) => !account.isArchived);
     if (active.length === 0) return;
-    if (!accountId) setAccountId(active[0]._id);
+    let source = accountId;
+    if (!source || !active.some((account) => account._id === source)) {
+      source = active[0]._id;
+      setAccountId(source);
+    }
+    if (type === 'transfer') {
+      const hasValidDest = active.some((account) => account._id === toAccountId) && toAccountId !== source;
+      if (!hasValidDest) {
+        setToAccountId(active.find((account) => account._id !== source)?._id || '');
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, isOpen, data]);
+  }, [accounts, isOpen, data, type]);
 
   const availableCategories = categories.filter((category) => category.kind === type);
+
+  const handleTypeChange = (nextType) => {
+    setType(nextType);
+    setCategoryId('');
+    if (nextType === 'transfer') {
+      if (!toAccountId || toAccountId === accountId) {
+        setToAccountId(activeAccounts.find((account) => account._id !== accountId)?._id || '');
+      }
+    }
+  };
+
+  const handleAccountChange = (nextAccountId) => {
+    setAccountId(nextAccountId);
+    if (type === 'transfer' && (!toAccountId || toAccountId === nextAccountId)) {
+      setToAccountId(activeAccounts.find((account) => account._id !== nextAccountId)?._id || '');
+    }
+  };
 
   const handleSave = () => {
     if (!label.trim()) {
@@ -92,6 +136,16 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
     if (!accountId) {
       toast.error(t('accountRequired'));
       return;
+    }
+    if (type === 'transfer') {
+      if (!toAccountId) {
+        toast.error(t('recurring_transferDestinationRequired'));
+        return;
+      }
+      if (toAccountId === accountId) {
+        toast.error(t('recurring_transferSameAccount'));
+        return;
+      }
     }
     if (!startDate) {
       toast.error(t('dateRequired'));
@@ -107,7 +161,8 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
       startDate,
       endDate: endDate || null,
       accountId,
-      categoryId: categoryId || null,
+      toAccountId: type === 'transfer' ? toAccountId : null,
+      categoryId: type === 'transfer' ? null : (categoryId || null),
       note,
       active,
     };
@@ -120,22 +175,35 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
     toggle();
   };
 
+  const placeholder = type === 'income'
+    ? t('recurring_salaryPlaceholder')
+    : type === 'transfer'
+      ? t('recurring_transferPlaceholder')
+      : t('recurring_expensePlaceholder');
+
+  const modalTitle = data?._id
+    ? t('recurring_edit')
+    : type === 'transfer'
+      ? t('recurring_new_transfer')
+      : type === 'income'
+        ? t('recurring_new_income')
+        : t('recurring_new_expense');
+
   return (
     <Modal isOpen={isOpen} toggle={toggle} size="lg">
-      <ModalHeader toggle={toggle}>
-        {data?._id ? t('recurring_edit') : (type === 'income' ? t('recurring_new_income') : t('recurring_new_expense'))}
-      </ModalHeader>
+      <ModalHeader toggle={toggle}>{modalTitle}</ModalHeader>
       <ModalBody>
         <FormGroup>
           <Label>{t('type')}</Label>
-          <Input type="select" value={type} onChange={(e) => { setType(e.target.value); setCategoryId(''); }}>
+          <Input type="select" value={type} onChange={(e) => handleTypeChange(e.target.value)}>
             <option value="expense">{t('txType_expense')}</option>
             <option value="income">{t('txType_income')}</option>
+            <option value="transfer">{t('txType_transfer')}</option>
           </Input>
         </FormGroup>
         <FormGroup>
           <Label>{t('label')} *</Label>
-          <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={type === 'income' ? t('recurring_salaryPlaceholder') : t('recurring_expensePlaceholder')} />
+          <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={placeholder} />
         </FormGroup>
         <div className="row">
           <FormGroup className="col-6">
@@ -163,7 +231,7 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
                 </Input>
               </FormGroup>
             )}
-            <FormGroup className={frequency === 'yearly' ? 'col-6' : 'col-6'}>
+            <FormGroup className="col-6">
               <Label>{t('recurring_day')}</Label>
               <Input type="number" min="1" max="31" value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} />
             </FormGroup>
@@ -179,24 +247,41 @@ export default function RecurringModal({ isOpen, toggle, data, defaultType = 'ex
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </FormGroup>
         </div>
-        <FormGroup>
-          <Label>{t('account')}</Label>
-          <Input type="select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">{t('selectAccount')}</option>
-            {activeAccounts.map((account) => (
-              <option key={account._id} value={account._id}>{account.name}</option>
-            ))}
-          </Input>
-        </FormGroup>
-        <FormGroup>
-          <Label>{t('category')}</Label>
-          <Input type="select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">{t('noneCategory')}</option>
-            {availableCategories.map((category) => (
-              <option key={category._id} value={category._id}>{category.name}</option>
-            ))}
-          </Input>
-        </FormGroup>
+        <div className="row">
+          <FormGroup className={type === 'transfer' ? 'col-12 col-md-6' : 'col-12'}>
+            <Label>{type === 'transfer' ? t('recurring_fromAccount') : t('account')} *</Label>
+            <Input type="select" value={accountId} onChange={(e) => handleAccountChange(e.target.value)}>
+              <option value="">{t('selectAccount')}</option>
+              {activeAccounts.map((account) => (
+                <option key={account._id} value={account._id}>{account.name}</option>
+              ))}
+            </Input>
+          </FormGroup>
+          {type === 'transfer' && (
+            <FormGroup className="col-12 col-md-6">
+              <Label>{t('recurring_toAccount')} *</Label>
+              <Input type="select" value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
+                <option value="">{t('selectAccount')}</option>
+                {activeAccounts
+                  .filter((account) => account._id !== accountId)
+                  .map((account) => (
+                    <option key={account._id} value={account._id}>{account.name}</option>
+                  ))}
+              </Input>
+            </FormGroup>
+          )}
+        </div>
+        {type !== 'transfer' && (
+          <FormGroup>
+            <Label>{t('category')}</Label>
+            <Input type="select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <option value="">{t('noneCategory')}</option>
+              {availableCategories.map((category) => (
+                <option key={category._id} value={category._id}>{category.name}</option>
+              ))}
+            </Input>
+          </FormGroup>
+        )}
         <FormGroup>
           <Label>{t('note')}</Label>
           <Input type="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

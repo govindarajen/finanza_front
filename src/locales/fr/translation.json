@@ -231,7 +231,7 @@
   "recurring_salaryPlaceholder": "ex. Salaire",
   "recurring_saved": "Récurrent enregistré.",
   "recurring_startDate": "Date de début",
-  "recurring_subtitle": "Ajoutez votre salaire fixe et vos paiements récurrents, puis générez-les pour chaque mois.",
+  "recurring_subtitle": "Ajoutez votre salaire fixe, vos paiements récurrents et vos virements automatiques, puis générez-les pour chaque mois.",
   "recurring_title": "Revenus et charges récurrents",
   "search": "Rechercher",
   "selectAccount": "Sélectionner un compte",
@@ -522,5 +522,18 @@
   "unspent_transfersIn": "Virements reçus",
   "unspent_transfersOut": "Virements sortants",
   "unspent_label": "Non dépensé",
-  "unspent_none": "Aucun compte inclus dans les statistiques."
+  "unspent_none": "Aucun compte inclus dans les statistiques.",
+  "recurring_new_transfer": "Nouveau virement auto",
+  "recurring_transferTitle": "Virements automatiques",
+  "recurring_transferPlaceholder": "ex. Épargne mensuelle",
+  "recurring_none_transfer": "Aucun virement automatique pour le moment.",
+  "recurring_transferOn": "Virement le",
+  "recurring_fromAccount": "Depuis le compte",
+  "recurring_toAccount": "Vers le compte",
+  "recurring_transferSameAccount": "Choisissez deux comptes différents.",
+  "recurring_transferDestinationRequired": "Sélectionnez un compte de destination.",
+  "recurring_ruleCount": "{{count}} règle(s)",
+  "recurring_accountsCol": "Comptes",
+  "recurring_occurrenceCol": "Occurrence ce mois",
+  "recurring_activeCol": "Actif"
 }

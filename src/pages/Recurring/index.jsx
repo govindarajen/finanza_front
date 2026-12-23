@@ -8,13 +8,14 @@ import {
 } from 'reactstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faPlus, faRepeat, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
+  faPlus, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
   faPenToSquare, faChevronLeft, faChevronRight, faCirclePlay, faCalendarDays,
-  faFilter,
+  faFilter, faArrowRightArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 
 import RecurringModal from '../../components/Modals/RecurringModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
+import TableList from '../../components/ui/tables/TableList';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import {
@@ -65,15 +66,26 @@ export default function RecurringPage() {
   const filteredRecurring = useMemo(() => (
     accountFilter === 'all'
       ? recurring
-      : recurring.filter((rule) => rule.accountId === accountFilter)
+      : recurring.filter((rule) => (
+        rule.accountId === accountFilter || rule.toAccountId === accountFilter
+      ))
   ), [recurring, accountFilter]);
 
   const fixed = useMemo(
     () => getMonthlyFixedTotals(filteredRecurring, selectedMonth),
     [filteredRecurring, selectedMonth]
   );
-  const incomeRules = filteredRecurring.filter((rule) => rule.type === 'income');
-  const expenseRules = filteredRecurring.filter((rule) => rule.type === 'expense');
+  const { incomeRules, expenseRules, transferRules } = useMemo(() => {
+    const income = [];
+    const expense = [];
+    const transfer = [];
+    filteredRecurring.forEach((rule) => {
+      if (rule.type === 'income') income.push(rule);
+      else if (rule.type === 'expense') expense.push(rule);
+      else if (rule.type === 'transfer') transfer.push(rule);
+    });
+    return { incomeRules: income, expenseRules: expense, transferRules: transfer };
+  }, [filteredRecurring]);
 
   const accountsByType = dictionary.accountTypes
     .map((type) => ({
@@ -120,63 +132,105 @@ export default function RecurringPage() {
     dispatch(applyRecurringRequest({ month: selectedMonth }));
   };
 
-  const renderRule = (rule) => {
+  const occurrenceCell = (rule) => {
     const dates = occurrencesInMonth(rule, selectedMonth);
-    const active = rule.active !== false;
-    return (
-      <div key={rule._id} className={`p-3 rounded border mb-2 recurring-rule-card ${active ? '' : 'opacity-50 bg-light'}`}>
-        <div className="d-flex justify-content-between align-items-start gap-2 recurring-rule-top">
-          <div className="d-flex align-items-center gap-2 recurring-rule-main">
-            <span
-              className="d-inline-flex align-items-center justify-content-center rounded-circle recurring-rule-icon"
-              style={{ width: 36, height: 36, backgroundColor: rule.type === 'income' ? '#84CC16' : '#FB7185', color: '#0B0F19' }}
-            >
-              <FontAwesomeIcon icon={faRepeat} />
-            </span>
-            <div className="min-w-0">
-              <div className="fw-bold">{rule.label}</div>
-              <small className="text-muted">
-                {frequencyLabel(rule.frequency)} · {accountName(rule.accountId)}
-                {rule.categoryId ? ` · ${categoryName(rule.categoryId)}` : ''}
-              </small>
-            </div>
-          </div>
-          <div className="text-end recurring-rule-side">
-            <div className={`fw-bold ${rule.type === 'income' ? 'text-success' : 'text-danger'}`}>
-              {rule.type === 'income' ? '+' : '-'}{formatMoney(rule.amount, currency)}
-            </div>
-            {dates.length > 0 ? (
-              <span className={`recurring-date-pill ${rule.type === 'income' ? 'income' : 'expense'}`}>
-                <FontAwesomeIcon icon={faCalendarDays} className="me-1" />
-                {rule.type === 'income' ? t('recurring_receivedOn') : t('recurring_debitOn')}
-                {' '}
-                <strong>{formatDates(dates)}</strong>
-              </span>
-            ) : (
-              <span className="recurring-date-pill muted">
-                <FontAwesomeIcon icon={faCalendarDays} className="me-1" />
-                {t('recurring_noOccurrence')}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="d-flex justify-content-between align-items-center mt-2 recurring-rule-actions">
-          <div className="d-flex align-items-center gap-2">
-            <Input
-              type="switch"
-              checked={active}
-              onChange={() => toggleActive(rule)}
-              aria-label={t('recurring_active')}
-            />
-            <small className="text-muted">{active ? t('recurring_activeOn') : t('recurring_activeOff')}</small>
-          </div>
-          <Button size="sm" color="light" onClick={() => openEdit(rule)} title={t('edit')}>
-            <FontAwesomeIcon icon={faPenToSquare} />
-          </Button>
-        </div>
-      </div>
+    const isTransfer = rule.type === 'transfer';
+    const pillClass = rule.type === 'income' ? 'income' : isTransfer ? 'transfer' : 'expense';
+    const dateLabel = rule.type === 'income'
+      ? t('recurring_receivedOn')
+      : isTransfer
+        ? t('recurring_transferOn')
+        : t('recurring_debitOn');
+    return dates.length > 0 ? (
+      <span className={`recurring-date-pill ${pillClass}`}>
+        <FontAwesomeIcon icon={faCalendarDays} className="me-1" />
+        {dateLabel} <strong>{formatDates(dates)}</strong>
+      </span>
+    ) : (
+      <span className="recurring-date-pill muted">
+        <FontAwesomeIcon icon={faCalendarDays} className="me-1" />
+        {t('recurring_noOccurrence')}
+      </span>
     );
   };
+
+  const labelCell = (rule) => (
+    <div>
+      <div className="fw-semibold">{rule.label}</div>
+      {rule.note ? <small className="text-muted">{rule.note}</small> : null}
+    </div>
+  );
+
+  const amountCell = (rule) => {
+    const isTransfer = rule.type === 'transfer';
+    const className = rule.type === 'income' ? 'text-success' : isTransfer ? 'text-primary' : 'text-danger';
+    const prefix = rule.type === 'income' ? '+' : rule.type === 'expense' ? '-' : '';
+    return <span className={`fw-bold ${className}`}>{prefix}{formatMoney(rule.amount, currency)}</span>;
+  };
+
+  const activeCell = (rule) => {
+    const active = rule.active !== false;
+    return (
+      <span className="d-inline-flex align-items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <Input
+          type="switch"
+          checked={active}
+          onChange={() => toggleActive(rule)}
+          aria-label={t('recurring_active')}
+        />
+        <small className="text-muted">{active ? t('recurring_activeOn') : t('recurring_activeOff')}</small>
+      </span>
+    );
+  };
+
+  const actionCell = (rule) => (
+    <Button
+      size="sm"
+      color="light"
+      onClick={(e) => { e.stopPropagation(); openEdit(rule); }}
+      title={t('edit')}
+      aria-label={t('edit')}
+    >
+      <FontAwesomeIcon icon={faPenToSquare} />
+    </Button>
+  );
+
+  const frequencyCell = (rule) => frequencyLabel(rule.frequency);
+
+  const incomeExpenseColumns = [
+    { label: t('label'), field: 'label', render: labelCell },
+    { label: t('account'), field: 'accountId', render: (rule) => accountName(rule.accountId) },
+    { label: t('category'), field: 'categoryId', render: (rule) => (rule.categoryId ? categoryName(rule.categoryId) : '—') },
+    { label: t('recurring_frequency'), field: 'frequency', render: frequencyCell },
+    { label: t('recurring_occurrenceCol'), field: 'occurrence', render: occurrenceCell },
+    { label: t('amount'), field: 'amount', render: amountCell },
+    { label: t('recurring_activeCol'), field: 'active', render: activeCell },
+    { label: t('actions'), field: 'actions', render: actionCell },
+  ];
+
+  const transferColumns = [
+    { label: t('label'), field: 'label', render: labelCell },
+    {
+      label: t('recurring_accountsCol'),
+      field: 'accounts',
+      render: (rule) => (
+        <span className="fw-semibold">
+          {accountName(rule.accountId)}
+          {' → '}
+          {accountName(rule.toAccountId)}
+        </span>
+      ),
+    },
+    { label: t('recurring_frequency'), field: 'frequency', render: frequencyCell },
+    { label: t('recurring_occurrenceCol'), field: 'occurrence', render: occurrenceCell },
+    { label: t('amount'), field: 'amount', render: amountCell },
+    { label: t('recurring_activeCol'), field: 'active', render: activeCell },
+    { label: t('actions'), field: 'actions', render: actionCell },
+  ];
+
+  const emptyFor = (typeKey) => (
+    accountFilter === 'all' ? t(typeKey) : t('recurring_none_filtered')
+  );
 
   return (
     <Container fluid className="dashboard-page has-fab px-3 px-md-4 py-4">
@@ -225,6 +279,10 @@ export default function RecurringPage() {
                   </select>
                 </div>
                 <div className="header-actions d-none d-md-flex flex-wrap gap-2">
+                  <Button color="secondary" outline onClick={() => openNew('transfer')}>
+                    <FontAwesomeIcon icon={faArrowRightArrowLeft} className="me-2" />
+                    {t('recurring_new_transfer')}
+                  </Button>
                   <Button color="success" outline onClick={() => openNew('income')}>
                     <FontAwesomeIcon icon={faPlus} className="me-2" />
                     {t('recurring_new_income')}
@@ -290,43 +348,77 @@ export default function RecurringPage() {
       </Row>
 
       <Row className="g-3">
-        <Col lg={6} xs={12}>
-          <Card className="border-0 shadow-sm h-100">
-            <CardBody className="p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <h5 className="fw-bold mb-0 text-success">
-                  <FontAwesomeIcon icon={faArrowTrendUp} className="me-2" />
-                  {t('recurring_incomeTitle')}
-                </h5>
-                <Button size="sm" color="success" outline className="d-none d-md-inline-flex" onClick={() => openNew('income')}>
+        <Col xs={12}>
+          <Card className="recurring-table-card border-0 shadow-sm">
+            <CardBody className="p-0">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+                <div>
+                  <h5 className="fw-bold mb-1 text-success">
+                    <FontAwesomeIcon icon={faArrowTrendUp} className="me-2" />
+                    {t('recurring_incomeTitle')}
+                  </h5>
+                  <small className="text-muted">{t('recurring_ruleCount', { count: incomeRules.length })}</small>
+                </div>
+                <Button size="sm" color="success" outline onClick={() => openNew('income')}>
                   <FontAwesomeIcon icon={faPlus} className="me-1" /> {t('add')}
                 </Button>
               </div>
-              {incomeRules.length === 0 ? (
-                <p className="text-muted mb-0">
-                  {accountFilter === 'all' ? t('recurring_none_income') : t('recurring_none_filtered')}
-                </p>
-              ) : incomeRules.map(renderRule)}
+              <TableList
+                data={incomeRules}
+                columns={incomeExpenseColumns}
+                onRowClick={openEdit}
+                emptyText={emptyFor('recurring_none_income')}
+              />
             </CardBody>
           </Card>
         </Col>
-        <Col lg={6} xs={12}>
-          <Card className="border-0 shadow-sm h-100">
-            <CardBody className="p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <h5 className="fw-bold mb-0 text-danger">
-                  <FontAwesomeIcon icon={faArrowTrendDown} className="me-2" />
-                  {t('recurring_expenseTitle')}
-                </h5>
-                <Button size="sm" color="danger" outline className="d-none d-md-inline-flex" onClick={() => openNew('expense')}>
+
+        <Col xs={12}>
+          <Card className="recurring-table-card border-0 shadow-sm">
+            <CardBody className="p-0">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+                <div>
+                  <h5 className="fw-bold mb-1 text-danger">
+                    <FontAwesomeIcon icon={faArrowTrendDown} className="me-2" />
+                    {t('recurring_expenseTitle')}
+                  </h5>
+                  <small className="text-muted">{t('recurring_ruleCount', { count: expenseRules.length })}</small>
+                </div>
+                <Button size="sm" color="danger" outline onClick={() => openNew('expense')}>
                   <FontAwesomeIcon icon={faPlus} className="me-1" /> {t('add')}
                 </Button>
               </div>
-              {expenseRules.length === 0 ? (
-                <p className="text-muted mb-0">
-                  {accountFilter === 'all' ? t('recurring_none_expense') : t('recurring_none_filtered')}
-                </p>
-              ) : expenseRules.map(renderRule)}
+              <TableList
+                data={expenseRules}
+                columns={incomeExpenseColumns}
+                onRowClick={openEdit}
+                emptyText={emptyFor('recurring_none_expense')}
+              />
+            </CardBody>
+          </Card>
+        </Col>
+
+        <Col xs={12}>
+          <Card className="recurring-table-card border-0 shadow-sm">
+            <CardBody className="p-0">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+                <div>
+                  <h5 className="fw-bold mb-1 text-primary">
+                    <FontAwesomeIcon icon={faArrowRightArrowLeft} className="me-2" />
+                    {t('recurring_transferTitle')}
+                  </h5>
+                  <small className="text-muted">{t('recurring_ruleCount', { count: transferRules.length })}</small>
+                </div>
+                <Button size="sm" color="primary" outline onClick={() => openNew('transfer')}>
+                  <FontAwesomeIcon icon={faPlus} className="me-1" /> {t('add')}
+                </Button>
+              </div>
+              <TableList
+                data={transferRules}
+                columns={transferColumns}
+                onRowClick={openEdit}
+                emptyText={emptyFor('recurring_none_transfer')}
+              />
             </CardBody>
           </Card>
         </Col>
@@ -334,6 +426,7 @@ export default function RecurringPage() {
 
       <FloatingActionMenu
         items={[
+          { key: 'transfer', label: t('recurring_new_transfer'), icon: faArrowRightArrowLeft, onClick: () => openNew('transfer') },
           { key: 'income', label: t('recurring_new_income'), icon: faArrowTrendUp, onClick: () => openNew('income') },
           { key: 'expense', label: t('recurring_new_expense'), icon: faArrowTrendDown, onClick: () => openNew('expense') },
         ]}

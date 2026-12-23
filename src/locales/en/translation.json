@@ -215,7 +215,7 @@
   "recurring_salaryPlaceholder": "e.g. Salary",
   "recurring_saved": "Recurring rule saved.",
   "recurring_startDate": "Start date",
-  "recurring_subtitle": "Add your fixed salary and recurring payments, then generate them for each month.",
+  "recurring_subtitle": "Add your fixed salary, recurring payments and automatic transfers, then generate them for each month.",
   "recurring_title": "Recurring income and expenses",
   "search": "Search",
   "selectAccount": "Select an account",
@@ -506,5 +506,18 @@
   "unspent_transfersIn": "Transfers in",
   "unspent_transfersOut": "Transfers out",
   "unspent_label": "Unspent",
-  "unspent_none": "No accounts included in statistics."
+  "unspent_none": "No accounts included in statistics.",
+  "recurring_new_transfer": "New automatic transfer",
+  "recurring_transferTitle": "Automatic transfers",
+  "recurring_transferPlaceholder": "e.g. Monthly savings",
+  "recurring_none_transfer": "No automatic transfers yet.",
+  "recurring_transferOn": "Transfer on",
+  "recurring_fromAccount": "From account",
+  "recurring_toAccount": "To account",
+  "recurring_transferSameAccount": "Choose two different accounts.",
+  "recurring_transferDestinationRequired": "Select a destination account.",
+  "recurring_ruleCount": "{{count}} rule(s)",
+  "recurring_accountsCol": "Accounts",
+  "recurring_occurrenceCol": "This month",
+  "recurring_activeCol": "Active"
 }

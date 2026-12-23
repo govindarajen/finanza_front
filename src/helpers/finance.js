@@ -122,7 +122,7 @@ export function filterTransactionsForStats(transactions = [], accounts = []) {
 export function filterRecurringForStats(recurring = [], accounts = []) {
   const excluded = getExcludedAccountIds(accounts);
   if (excluded.size === 0) return recurring;
-  return recurring.filter((rule) => !excluded.has(rule.accountId));
+  return recurring.filter((rule) => !excluded.has(rule.accountId) && !(rule.toAccountId && excluded.has(rule.toAccountId)));
 }
 
 /**
@@ -293,7 +293,8 @@ export function getMonthlyFixedTotals(recurring = [], month) {
     if (!dates.length) return;
     const total = (Number(rule.amount) || 0) * dates.length;
     if (rule.type === 'income') income += total;
-    else expenses += total;
+    else if (rule.type === 'expense') expenses += total;
+    // Transfers only move money between accounts and must not count as income/expenses.
     items.push({ ...rule, occurrences: dates, total });
   });
 
@@ -345,7 +346,7 @@ export function getUpcomingEvents(recurring = [], transactions = [], startDateSt
           label: rule.label,
           amount: Number(rule.amount) || 0,
           accountId: rule.accountId,
-          toAccountId: null,
+          toAccountId: rule.type === 'transfer' ? (rule.toAccountId || null) : null,
           categoryId: rule.categoryId,
           note: rule.note || '',
           recurringId: rule._id,
