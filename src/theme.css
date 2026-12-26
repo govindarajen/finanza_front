@@ -2274,3 +2274,40 @@ code {
     visibility: visible;
     transform: translateY(0);
 }
+
+/* Collapsible section */
+.collapsible-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.collapsible-section-header:hover .collapsible-section-chevron,
+.collapsible-section-header:focus-visible .collapsible-section-chevron {
+    color: var(--fz-blue);
+}
+
+.collapsible-section-header:focus-visible {
+    outline: 2px solid var(--fz-blue);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+.collapsible-section-chevron {
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    color: var(--fz-muted);
+    transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.collapsible-section-chevron.open {
+    transform: rotate(180deg);
+}

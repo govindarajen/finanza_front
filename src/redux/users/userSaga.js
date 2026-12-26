@@ -1,5 +1,6 @@
 import { call, put, takeLatest } from 'redux-saga/effects';
 import { apiClient } from '../../helpers/apiHelper';
+import { clearAuthToken } from '../../helpers/authToken';
 import { loginRequest, loginSuccess, loginFailure, setLogout, updateUserPreferencesRequest, updateUserPreferencesSuccess, updateUserProfileRequest, updateUserProfileSuccess, updateUserProfileFailure } from './userReducer';
 import { getUsersFailure, getUsersSuccess, getUsersRequest } from '../admin/adminReducer';
 
@@ -39,6 +40,7 @@ function* logoutSaga() {
     } catch {
         // Even if the request fails, clear local state and leave.
     }
+    clearAuthToken();
     localStorage.removeItem('token');
     localStorage.removeItem('persist:root');
     sessionStorage.clear();

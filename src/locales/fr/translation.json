@@ -638,6 +638,8 @@
   "objectives_goalsAllocations": "Répartition",
   "objectives_goalsNoAllocation": "Aucun montant affecté.",
   "objectives_goalsUnknownAccount": "Compte supprimé",
+  "objectives_accountsSummary": "Soldes des comptes",
+  "objectives_accountsSummaryEmpty": "Aucun compte actif.",
   "objectives_goalsName": "Nom de l'objectif",
   "objectives_goalsNamePlaceholder": "ex. Vacances, Nouvelle voiture...",
   "objectives_goalsTargetAmount": "Montant cible",

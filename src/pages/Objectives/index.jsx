@@ -11,6 +11,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChartLine, faCalendarDays, faChevronLeft, faChevronRight,
   faPlus, faPenToSquare, faBell, faBullseye, faWallet, faCoins, faPiggyBank,
+  faBuildingColumns, faMoneyBillWave,
 } from '@fortawesome/free-solid-svg-icons';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
@@ -42,6 +43,7 @@ import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import Pagination from '../../components/ui/Pagination';
 import LoadingBlock from '../../components/ui/LoadingBlock';
+import CollapsibleSection from '../../components/ui/CollapsibleSection';
 import GoalModal from '../../components/Modals/GoalModal';
 
 ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
@@ -103,7 +105,7 @@ export default function ObjectivesPage() {
       : savedPrefs.notificationEnabled === true,
     emailEnabled: savedPrefs.emailEnabled === true,
   };
-
+  const [accountsSummaryOpen, setAccountsSummaryOpen] = useState(false); // modal account summary
   const [prefsForm, setPrefsForm] = useState(defaultPrefsForm);
   const [selectedYear, setSelectedYear] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -362,6 +364,12 @@ export default function ObjectivesPage() {
     accounts.find((account) => String(account._id) === String(accountId))?.name
     || t('objectives_goalsUnknownAccount')
   );
+
+  const accountIconFor = (type) => {
+    if (type === 'cash') return faMoneyBillWave;
+    if (type === 'savings') return faPiggyBank;
+    return faBuildingColumns;
+  };
 
   const openNewGoal = () => {
     setEditingGoal(null);
@@ -1240,7 +1248,7 @@ export default function ObjectivesPage() {
         ]}
       />
 
-      <Modal isOpen={modalOpen} toggle={closeModal} size="lg">
+      <Modal isOpen={modalOpen} toggle={closeModal} size="xl">
         <ModalHeader toggle={closeModal}>
           {editingEntry?._id ? t('objectives_editEntry') : t('objectives_addEntry')}
         </ModalHeader>
@@ -1374,6 +1382,46 @@ export default function ObjectivesPage() {
               onChange={(e) => setForm({ ...form, note: e.target.value })}
             />
           </FormGroup>
+          <CollapsibleSection
+            title={t('objectives_accountsSummary')}
+            icon={faWallet}
+            isOpen={accountsSummaryOpen}
+            className="p-3 rounded border bg-light mt-3"
+          >
+            {activeAccounts.length === 0 ? (
+              <p className="text-muted small mb-0">{t('objectives_accountsSummaryEmpty')}</p>
+            ) : (
+              <div className="d-flex flex-row gap-2 flex-wrap w-100">
+                {activeAccounts.map((account) => {
+                  const balance = balances[account._id] || 0;
+                  const color = account.color || '#3B82F6';
+                  return (
+                    <Col
+                      key={account._id}
+                      lg={3} md={4} sm={6} xs={12}
+                      className="p-2 rounded border bg-light"
+                      style={{ borderLeft: `4px solid ${color}` }}
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        <span
+                          className="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                          style={{ width: 28, height: 28, backgroundColor: color, color: '#fff', fontSize: '0.75rem' }}
+                        >
+                          <FontAwesomeIcon icon={accountIconFor(account.type)} />
+                        </span>
+                        <span className="fw-semibold small text-truncate" title={account.name}>
+                          {account.name}
+                        </span>
+                      </div>
+                      <div className={`fw-bold mt-2 ${balance < 0 ? 'text-danger' : ''}`}>
+                        {formatMoney(balance, currency)}
+                      </div>
+                    </Col>
+                  );
+                })}
+              </div>
+            )}
+          </CollapsibleSection>
         </ModalBody>
         <ModalFooter className="d-flex justify-content-between">
           <div>

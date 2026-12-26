@@ -1,8 +1,9 @@
 import axios from 'axios';
 import { startApiLoading, stopApiLoading } from './apiLoading';
+import { getAuthToken, setAuthToken, clearAuthToken } from './authToken';
 
-// Auth token now lives in an httpOnly cookie set by the backend.
-// Remove any legacy token stored by older versions of the app.
+// Session token lives in cookies (first-party JS cookie + backend httpOnly
+// cookie), never in localStorage. Remove any legacy token from old versions.
 try {
     localStorage.removeItem('token');
 } catch {
@@ -12,7 +13,7 @@ try {
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api',
     timeout: 30000, // 30 seconds timeout
-    withCredentials: true, // send/receive the auth cookie
+    withCredentials: true, // send/receive the backend auth cookie when allowed
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -21,6 +22,11 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use(
     config => {
+        const token = getAuthToken();
+        if (token) {
+            config.headers = config.headers || {};
+            config.headers.Authorization = `Bearer ${token}`;
+        }
         config.__apiLoadingTracked = true;
         startApiLoading();
         return config;
@@ -40,6 +46,12 @@ function releaseApiLoading(config) {
 apiClient.interceptors.response.use(
     response => {
         releaseApiLoading(response.config);
+        const url = response.config?.url || '';
+        // Keep the cookie in sync with the sliding token returned by the API.
+        // Admin-created users via /users/register must not replace the admin's token.
+        if (response?.data?.token && !/\/users\/register\b/.test(url)) {
+            setAuthToken(response.data.token);
+        }
         return response;
     },
     error => {
@@ -51,6 +63,7 @@ apiClient.interceptors.response.use(
             // state and send the user back to the login page.
             localStorage.removeItem('token');
             localStorage.removeItem('persist:root');
+            clearAuthToken();
             if (window.location.pathname !== '/login') {
                 window.location.replace('/login');
             }

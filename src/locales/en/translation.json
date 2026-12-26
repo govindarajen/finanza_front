@@ -622,6 +622,8 @@
   "objectives_goalsAllocations": "Allocations",
   "objectives_goalsNoAllocation": "No money allocated yet.",
   "objectives_goalsUnknownAccount": "Deleted account",
+  "objectives_accountsSummary": "Account balances",
+  "objectives_accountsSummaryEmpty": "No active accounts.",
   "objectives_goalsName": "Goal name",
   "objectives_goalsNamePlaceholder": "e.g. Vacation, New car...",
   "objectives_goalsTargetAmount": "Target amount",
