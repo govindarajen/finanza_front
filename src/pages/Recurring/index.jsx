@@ -10,7 +10,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faPlus, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
   faPenToSquare, faChevronLeft, faChevronRight, faCirclePlay, faCalendarDays,
-  faFilter, faArrowRightArrowLeft,
+  faFilter, faArrowRightArrowLeft, faCircleInfo,
 } from '@fortawesome/free-solid-svg-icons';
 
 import RecurringModal from '../../components/Modals/RecurringModal';
@@ -357,10 +357,30 @@ export default function RecurringPage() {
           <Card className="dashboard-card border-0 shadow-sm h-100">
             <CardBody className="p-3 d-flex flex-column justify-content-center h-100">
               <div className="small text-muted mb-2 text-capitalize">{monthLabel(selectedMonth, i18n.language)}</div>
-              <Button color="primary" onClick={handleApply} disabled={applying || recurring.length === 0}>
-                <FontAwesomeIcon icon={faCirclePlay} className="me-2" />
-                {applying ? t('loading') : t('recurring_applyButton')}
-              </Button>
+              <div className="d-flex align-items-center gap-2">
+                <Button
+                  color="primary"
+                  className="flex-grow-1"
+                  onClick={handleApply}
+                  disabled={applying || recurring.length === 0}
+                >
+                  <FontAwesomeIcon icon={faCirclePlay} className="me-2" />
+                  {applying ? t('loading') : t('recurring_applyButton')}
+                </Button>
+                <span className="recurring-info-wrapper">
+                  <button
+                    type="button"
+                    className="recurring-info-btn"
+                    aria-label={t('recurring_applyInfoLabel')}
+                    aria-describedby="recurring-apply-info"
+                  >
+                    <FontAwesomeIcon icon={faCircleInfo} />
+                  </button>
+                  <span id="recurring-apply-info" role="tooltip" className="recurring-info-tooltip">
+                    {t('recurring_applyInfo')}
+                  </span>
+                </span>
+              </div>
             </CardBody>
           </Card>
         </Col>

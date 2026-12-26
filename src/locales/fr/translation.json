@@ -210,6 +210,8 @@
   "recurring_activeOn": "Actif",
   "recurring_appliedCount": "{{count}} transaction(s) récurrente(s) ajoutée(s).",
   "recurring_applyButton": "Générer les transactions du mois",
+  "recurring_applyInfoLabel": "Comment fonctionne la génération des récurrences",
+  "recurring_applyInfo": "Génère de vraies transactions pour le mois sélectionné à partir des règles actives uniquement. Chaque date d'occurrence est calculée selon la fréquence de la règle (jour mensuel, mois/jour annuel, ou tous les 7 jours depuis la date de début) et doit rester comprise entre ses dates de début et de fin. Les occurrences déjà générées pour une règle et une date sont ignorées : vous pouvez relancer sans créer de doublons. Les transactions générées restent indépendantes de la règle.",
   "recurring_applyNoMonth": "Veuillez sélectionner un mois.",
   "recurring_day": "Jour du mois",
   "recurring_edit": "Modifier le récurrent",

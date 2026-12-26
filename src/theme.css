@@ -2214,3 +2214,63 @@ code {
     0% { transform: translateX(-100%); }
     100% { transform: translateX(350%); }
 }
+
+/* Recurring generation info tooltip */
+.recurring-info-wrapper {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.recurring-info-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--fz-border-2);
+    background: transparent;
+    color: var(--fz-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.recurring-info-btn:hover,
+.recurring-info-btn:focus-visible {
+    color: var(--fz-blue);
+    border-color: var(--fz-blue);
+    background: rgba(59, 130, 246, 0.12);
+    outline: none;
+}
+
+.recurring-info-tooltip {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 300px;
+    max-width: 80vw;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--fz-surface-3);
+    border: 1px solid var(--fz-border-2);
+    color: var(--fz-text-2);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+    pointer-events: none;
+    z-index: 1080;
+}
+
+.recurring-info-wrapper:hover .recurring-info-tooltip,
+.recurring-info-wrapper:focus-within .recurring-info-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}

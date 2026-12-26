@@ -194,6 +194,8 @@
   "recurring_activeOn": "Active",
   "recurring_appliedCount": "{{count}} recurring transaction(s) added.",
   "recurring_applyButton": "Generate this month's transactions",
+  "recurring_applyInfoLabel": "How recurrence generation works",
+  "recurring_applyInfo": "Generates real transactions for the selected month using only active rules. Each occurrence date is calculated from the rule's frequency (monthly day, yearly month/day, or every 7 days from the start date) and must fall within its start and end dates. Occurrences already generated for a rule and date are skipped, so you can click again without creating duplicates. Generated transactions stay independent from the rule.",
   "recurring_applyNoMonth": "Please select a month.",
   "recurring_day": "Day of month",
   "recurring_edit": "Edit recurring rule",
