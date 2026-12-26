@@ -16,6 +16,7 @@ export default function LanguageDropDown() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const prefLang = useSelector((state) => state.account.value?.pref?.lang);
+  const isAuthenticated = useSelector((state) => !!state.account.value?.username);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [lang, setLang] = useState(() => (
@@ -38,7 +39,7 @@ export default function LanguageDropDown() {
     i18n.changeLanguage(nextLang);
     localStorage.setItem('I18N_LANGUAGE', nextLang);
     setLang(nextLang);
-    if (localStorage.getItem('token')) {
+    if (isAuthenticated) {
       dispatch(updateUserPreferencesRequest({ pref: { lang: nextLang } }));
     }
   };

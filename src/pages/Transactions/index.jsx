@@ -20,6 +20,7 @@ import MonthPicker from '../../components/ui/MonthPicker';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import DeleteDropDown from '../../components/ui/deleteDropDown';
+import LoadingBlock from '../../components/ui/LoadingBlock';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import {
@@ -37,9 +38,12 @@ export default function TransactionsPage() {
   const { t } = useTranslation();
 
   const { accounts } = useSelector((state) => state.accounts.value);
+  const accountsLoading = useSelector((state) => state.accounts.loading);
   const { categories } = useSelector((state) => state.categories.value);
+  const categoriesLoading = useSelector((state) => state.categories.loading);
   const { transactions } = useSelector((state) => state.transactions.value);
-  const { loading } = useSelector((state) => state.transactions);
+  const transactionsLoading = useSelector((state) => state.transactions.loading);
+  const loading = transactionsLoading || accountsLoading || categoriesLoading;
   const { applying, lastApplied } = useSelector((state) => state.recurring);
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
@@ -254,6 +258,14 @@ export default function TransactionsPage() {
         </Col>
       </Row>
 
+      {loading ? (
+        <Card className="dashboard-card border-0 shadow-sm">
+          <CardBody>
+            <LoadingBlock minHeight={320} />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
       <Row className="g-3 mb-4">
         <Col lg={3} md={6} xs={6}>
           <Card className="dashboard-card border-0 shadow-sm h-100">
@@ -407,6 +419,8 @@ export default function TransactionsPage() {
           </Card>
         </Col>
       </Row>
+        </>
+      )}
 
       <FloatingActionMenu
         items={[

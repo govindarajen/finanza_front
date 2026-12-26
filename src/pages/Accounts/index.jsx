@@ -18,15 +18,19 @@ import AccountModal from '../../components/Modals/AccountModal';
 import TransferModal from '../../components/Modals/TransferModal';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import LoadingBlock from '../../components/ui/LoadingBlock';
 
 export default function AccountsPage() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
 
   const { accounts } = useSelector((state) => state.accounts.value);
+  const accountsLoading = useSelector((state) => state.accounts.loading);
   const { transactions } = useSelector((state) => state.transactions.value);
+  const transactionsLoading = useSelector((state) => state.transactions.loading);
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
+  const loading = accountsLoading || transactionsLoading;
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
@@ -103,6 +107,14 @@ export default function AccountsPage() {
         </Col>
       </Row>
 
+      {loading ? (
+        <Card className="dashboard-card border-0 shadow-sm">
+          <CardBody>
+            <LoadingBlock minHeight={240} />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
       <Row className="g-3 mb-4">
         <Col lg={3} md={6} xs={6}>
           <Card className="dashboard-card border-0 shadow-sm h-100">
@@ -216,6 +228,8 @@ export default function AccountsPage() {
           );
         })}
       </Row>
+        </>
+      )}
 
       <FloatingActionMenu
         items={[

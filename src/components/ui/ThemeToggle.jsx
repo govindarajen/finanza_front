@@ -10,6 +10,7 @@ export default function ThemeToggle({ className = 'topbar-icon-btn' }) {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const prefTheme = useSelector((state) => state.account.value?.pref?.theme);
+  const isAuthenticated = useSelector((state) => !!state.account.value?.username);
 
   const [theme, setTheme] = useState(() => {
     const initial = (prefTheme === 'light' || prefTheme === 'dark') ? prefTheme : getStoredTheme();
@@ -26,7 +27,7 @@ export default function ThemeToggle({ className = 'topbar-icon-btn' }) {
   const toggle = () => {
     const next = theme === 'light' ? 'dark' : 'light';
     setTheme(applyTheme(next));
-    if (localStorage.getItem('token')) {
+    if (isAuthenticated) {
       dispatch(updateUserPreferencesRequest({ pref: { theme: next } }));
     }
   };

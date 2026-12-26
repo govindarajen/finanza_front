@@ -2121,3 +2121,96 @@ code {
     min-width: 200px;
     z-index: 1080;
 }
+
+/* Savings goals — donut tracker */
+.goal-donut-wrap {
+    position: relative;
+}
+
+.goal-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 26px;
+    pointer-events: none;
+}
+
+.goal-donut-pct {
+    font-weight: 700;
+    font-size: 1.35rem;
+    line-height: 1.1;
+    color: var(--fz-text);
+}
+
+.goal-donut-caption {
+    font-size: 0.72rem;
+    color: var(--fz-muted);
+    margin-top: 2px;
+}
+
+.goal-color-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    padding: 0;
+    cursor: pointer;
+}
+
+.goal-account-selected {
+    border-color: var(--fz-blue) !important;
+}
+
+.goal-allocation-input {
+    max-width: 180px;
+}
+
+/* Global API pending indicator */
+.global-api-loader {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3000;
+    pointer-events: none;
+}
+
+.global-api-loader-bar {
+    height: 3px;
+    width: 100%;
+    overflow: hidden;
+    background: rgba(59, 130, 246, 0.15);
+}
+
+.global-api-loader-bar::after {
+    content: "";
+    display: block;
+    height: 100%;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, var(--fz-blue), var(--fz-cyan), transparent);
+    animation: global-api-slide 1.1s ease-in-out infinite;
+}
+
+.global-api-loader-pill {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--fz-surface);
+    border: 1px solid var(--fz-border-2);
+    color: var(--fz-text-2);
+    font-size: 0.8rem;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+@keyframes global-api-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+}

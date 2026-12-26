@@ -10,11 +10,11 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChartLine, faCalendarDays, faChevronLeft, faChevronRight,
-  faPlus, faPenToSquare, faBell,
+  faPlus, faPenToSquare, faBell, faBullseye, faWallet, faCoins, faPiggyBank,
 } from '@fortawesome/free-solid-svg-icons';
-import { Chart as ChartJS, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
-import { Bar } from 'react-chartjs-2';
+import { Bar, Doughnut } from 'react-chartjs-2';
 
 import {
   getAllTotaleObbRequest,
@@ -24,20 +24,27 @@ import {
   bulkDeleteTotaleObbRequest,
   clearTotaleObbError,
 } from '../../redux/totaleObb/totaleObbReducer';
+import {
+  getAllGoalsRequest,
+  deleteGoalRequest,
+  clearGoalsError,
+} from '../../redux/goals/goalsReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
 import { updateUserPreferencesRequest } from '../../redux/users/userReducer';
 import { useThemeMode, getChartTheme } from '../../helpers/theme';
-import { formatMoney, computeStatsBalanceAt, dateInMonth } from '../../helpers/finance';
+import { formatMoney, computeStatsBalanceAt, dateInMonth, computeAccountBalances } from '../../helpers/finance';
 import { subscribeToPush, unsubscribeFromPush } from '../../helpers/push';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import DeleteDropDown from '../../components/ui/deleteDropDown';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import Pagination from '../../components/ui/Pagination';
+import LoadingBlock from '../../components/ui/LoadingBlock';
+import GoalModal from '../../components/Modals/GoalModal';
 
-ChartJS.register(Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
+ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
 function toNumber(value) {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -70,6 +77,9 @@ export default function ObjectivesPage() {
 
   const { entries } = useSelector((state) => state.totaleObb.value);
   const { loading, saving, error } = useSelector((state) => state.totaleObb);
+  const { goals } = useSelector((state) => state.goals.value);
+  const goalsLoading = useSelector((state) => state.goals.loading);
+  const goalsError = useSelector((state) => state.goals.error);
   const { profile } = useSelector((state) => state.profile.value);
   const { accounts } = useSelector((state) => state.accounts.value);
   const accountsLoading = useSelector((state) => state.accounts.loading);
@@ -106,6 +116,8 @@ export default function ObjectivesPage() {
   const [autoFilledAfter, setAutoFilledAfter] = useState(false);
   const [filtersReady, setFiltersReady] = useState(false);
   const reminderOpenedRef = useRef(false);
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState(null);
   const [form, setForm] = useState({
     year: new Date().getFullYear(),
     monthNumber: '',
@@ -125,6 +137,7 @@ export default function ObjectivesPage() {
     dispatch(getAllAccountsRequest());
     dispatch(getAllTransactionsRequest());
     dispatch(getAllTotaleObbRequest());
+    dispatch(getAllGoalsRequest());
     setFiltersReady(true);
   }, [dispatch]);
 
@@ -154,6 +167,12 @@ export default function ObjectivesPage() {
     toast.error(error);
     dispatch(clearTotaleObbError());
   }, [error, dispatch]);
+
+  useEffect(() => {
+    if (!goalsError) return;
+    toast.error(goalsError);
+    dispatch(clearGoalsError());
+  }, [goalsError, dispatch]);
 
   const years = useMemo(
     () => [...new Set(entries.map((entry) => Number(entry.year)))]
@@ -256,6 +275,106 @@ export default function ObjectivesPage() {
       )).length,
     };
   }, [rows]);
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((account) => !account.isArchived),
+    [accounts]
+  );
+  const balances = useMemo(
+    () => computeAccountBalances(accounts, transactions),
+    [accounts, transactions]
+  );
+  const totalBalance = useMemo(
+    () => activeAccounts.reduce((sum, account) => sum + (balances[account._id] || 0), 0),
+    [activeAccounts, balances]
+  );
+  const goalsSummary = useMemo(() => {
+    let allocatedTotal = 0;
+    goals.forEach((goal) => {
+      (Array.isArray(goal.allocations) ? goal.allocations : []).forEach((allocation) => {
+        allocatedTotal += Number(allocation.amount) || 0;
+      });
+    });
+    return {
+      allocatedTotal,
+      availableTotal: totalBalance - allocatedTotal,
+    };
+  }, [goals, totalBalance]);
+  const goalAllocatedPct = totalBalance > 0
+    ? Math.max(0, Math.min(100, (goalsSummary.allocatedTotal / totalBalance) * 100))
+    : 0;
+  const goalsDataLoading = goalsLoading || accountsLoading || transactionsLoading;
+
+  const donutTooltipLabel = (ctx) => (
+    `${ctx.label}: ${formatMoney(Number(ctx.parsed) || 0, currency)}`
+  );
+  const overallDonutOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      datalabels: { display: false },
+      tooltip: { callbacks: { label: donutTooltipLabel } },
+    },
+  };
+  const overallFilled = Math.max(0, goalsSummary.allocatedTotal);
+  const overallRest = Math.max(0, goalsSummary.availableTotal);
+  const overallDonutData = {
+    labels: [t('objectives_goalsAllocated'), t('objectives_goalsAvailable')],
+    datasets: [
+      {
+        data: (overallFilled + overallRest) > 0 ? [overallFilled, overallRest] : [0, 1],
+        backgroundColor: [chartTheme.leftover, chartTheme.track],
+        hoverBackgroundColor: [chartTheme.leftover, chartTheme.track],
+        borderWidth: 0,
+      },
+    ],
+  };
+
+  const buildGoalDonut = (goal) => {
+    const allocated = (Array.isArray(goal.allocations) ? goal.allocations : [])
+      .reduce((sum, allocation) => sum + (Number(allocation.amount) || 0), 0);
+    const target = Math.max(0, Number(goal.targetAmount) || 0);
+    const filled = Math.min(Math.max(0, allocated), target);
+    const remaining = Math.max(0, target - filled);
+    const goalColor = goal.color || '#3B82F6';
+    return {
+      allocated,
+      target,
+      stillNeeded: Math.max(0, target - allocated),
+      pct: target > 0 ? (allocated / target) * 100 : 0,
+      data: {
+        labels: [t('objectives_goalsAllocated'), t('objectives_goalsRemainingToTarget')],
+        datasets: [
+          {
+            data: (filled + remaining) > 0 ? [filled, remaining] : [0, 1],
+            backgroundColor: [goalColor, chartTheme.track],
+            hoverBackgroundColor: [goalColor, chartTheme.track],
+            borderWidth: 0,
+          },
+        ],
+      },
+    };
+  };
+
+  const accountNameOf = (accountId) => (
+    accounts.find((account) => String(account._id) === String(accountId))?.name
+    || t('objectives_goalsUnknownAccount')
+  );
+
+  const openNewGoal = () => {
+    setEditingGoal(null);
+    setGoalModalOpen(true);
+  };
+  const openEditGoal = (goal) => {
+    setEditingGoal(goal);
+    setGoalModalOpen(true);
+  };
+  const closeGoalModal = () => {
+    setGoalModalOpen(false);
+    setEditingGoal(null);
+  };
 
   const displayValue = (value) => {
     if (value === null || value === undefined || value === '') return '—';
@@ -577,13 +696,201 @@ export default function ObjectivesPage() {
                     />
                   </div>
                 )}
-                <div className="header-actions d-none d-md-flex">
-                  <Button color="primary" className="btn-custom" onClick={openNewEntry}>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <Card className="dashboard-card border-0 shadow-sm">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h5 className="fw-bold mb-1">
+                    <FontAwesomeIcon icon={faBullseye} className="me-2 text-primary" />
+                    {t('objectives_goalsTitle')}
+                  </h5>
+                  <p className="text-muted small mb-0">{t('objectives_goalsSubtitle')}</p>
+                </div>
+                <Button color="primary" className="btn-custom" onClick={openNewGoal}>
+                  <FontAwesomeIcon icon={faPlus} className="me-2" />
+                  {t('objectives_goalsAdd')}
+                </Button>
+              </div>
+
+              {goalsDataLoading ? (
+                <LoadingBlock minHeight={220} />
+              ) : (
+                <>
+              <Row className="g-3 align-items-stretch">
+                <Col lg={4} md={12}>
+                  <div className="d-flex align-items-center gap-3 p-3 rounded bg-light h-100">
+                    <div className="goal-donut-wrap" style={{ width: 150, height: 150, flexShrink: 0 }}>
+                      <Doughnut data={overallDonutData} options={overallDonutOptions} />
+                      <div className="goal-donut-center">
+                        <div className="goal-donut-pct">{goalAllocatedPct.toFixed(0)}%</div>
+                        <div className="goal-donut-caption">{t('objectives_goalsInGoals')}</div>
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="small text-muted">{t('objectives_goalsOverall')}</div>
+                      <div className="h5 fw-bold mb-1">
+                        {t('objectives_goalsCount', { count: goals.length })}
+                      </div>
+                      <small className="text-muted d-block">{t('objectives_goalsOverallHint')}</small>
+                    </div>
+                  </div>
+                </Col>
+                <Col lg={8} md={12}>
+                  <Row className="g-3 h-100">
+                    <Col md={4} xs={12}>
+                      <div className="p-3 rounded bg-light h-100">
+                        <div className="d-flex justify-content-between align-items-start">
+                          <span className="small text-muted">{t('objectives_goalsTotalBalance')}</span>
+                          <FontAwesomeIcon icon={faWallet} className="text-primary" />
+                        </div>
+                        <div className={`h4 fw-bold mb-0 mt-2 ${totalBalance < 0 ? 'text-danger' : ''}`}>
+                          {formatMoney(totalBalance, currency)}
+                        </div>
+                      </div>
+                    </Col>
+                    <Col md={4} xs={12}>
+                      <div className="p-3 rounded bg-light h-100">
+                        <div className="d-flex justify-content-between align-items-start">
+                          <span className="small text-muted">{t('objectives_goalsAllocated')}</span>
+                          <FontAwesomeIcon icon={faCoins} className="text-primary" />
+                        </div>
+                        <div className="h4 fw-bold mb-0 mt-2 text-primary">
+                          {formatMoney(goalsSummary.allocatedTotal, currency)}
+                        </div>
+                      </div>
+                    </Col>
+                    <Col md={4} xs={12}>
+                      <div className="p-3 rounded bg-light h-100">
+                        <div className="d-flex justify-content-between align-items-start">
+                          <span className="small text-muted">{t('objectives_goalsAvailable')}</span>
+                          <FontAwesomeIcon
+                            icon={faPiggyBank}
+                            className={goalsSummary.availableTotal < 0 ? 'text-danger' : 'text-success'}
+                          />
+                        </div>
+                        <div className={`h4 fw-bold mb-0 mt-2 ${goalsSummary.availableTotal < 0 ? 'text-danger' : 'text-success'}`}>
+                          {formatMoney(goalsSummary.availableTotal, currency)}
+                        </div>
+                      </div>
+                    </Col>
+                  </Row>
+                </Col>
+              </Row>
+
+              {goals.length === 0 ? (
+                <div className="text-center text-muted border rounded mt-3 p-4">
+                  <p className="mb-2">{t('objectives_goalsEmpty')}</p>
+                  <Button color="light" size="sm" onClick={openNewGoal}>
                     <FontAwesomeIcon icon={faPlus} className="me-2" />
-                    {t('objectives_addEntry')}
+                    {t('objectives_goalsAdd')}
                   </Button>
                 </div>
-              </div>
+              ) : (
+                <Row className="g-3 mt-1">
+                  {goals.map((goal) => {
+                    const donut = buildGoalDonut(goal);
+                    const goalAllocations = (Array.isArray(goal.allocations) ? goal.allocations : [])
+                      .filter((allocation) => (Number(allocation.amount) || 0) > 0);
+                    const reached = donut.target > 0 && donut.allocated >= donut.target;
+                    return (
+                      <Col xl={3} lg={4} md={6} xs={12} key={goal._id}>
+                        <div className="p-3 rounded border bg-light h-100 d-flex flex-column">
+                          <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div className="d-flex align-items-center gap-2 min-w-0">
+                              <span
+                                className="rounded-circle flex-shrink-0"
+                                style={{
+                                  width: 12,
+                                  height: 12,
+                                  backgroundColor: goal.color || '#3B82F6',
+                                }}
+                              />
+                              <h6 className="fw-bold mb-0 text-truncate" title={goal.name}>{goal.name}</h6>
+                            </div>
+                            <div className="d-inline-flex align-items-center gap-1 flex-shrink-0">
+                              <Button
+                                size="sm"
+                                color="light"
+                                onClick={() => openEditGoal(goal)}
+                                title={t('edit')}
+                                aria-label={t('edit')}
+                              >
+                                <FontAwesomeIcon icon={faPenToSquare} />
+                              </Button>
+                              <ConfirmDeleteButton
+                                deleteFunction={deleteGoalRequest}
+                                data={goal._id}
+                                afterDelete={() => toast.success(t('objectives_goalsDeleted'))}
+                              />
+                            </div>
+                          </div>
+
+                          {goal.note && (
+                            <small className="text-muted d-block mb-2">{goal.note}</small>
+                          )}
+
+                          <div className="goal-donut-wrap mx-auto my-2" style={{ width: 170, height: 170 }}>
+                            <Doughnut data={donut.data} options={overallDonutOptions} />
+                            <div className="goal-donut-center">
+                              <div className="goal-donut-pct">{donut.pct.toFixed(0)}%</div>
+                              <div className="goal-donut-caption">
+                                {formatMoney(donut.allocated, currency)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="d-flex justify-content-between small mt-1">
+                            <span className="text-muted">{t('objectives_goalsTarget')}</span>
+                            <span className="fw-semibold">{formatMoney(donut.target, currency)}</span>
+                          </div>
+                          <div className="d-flex justify-content-between small">
+                            <span className="text-muted">{t('objectives_goalsRemainingToTarget')}</span>
+                            <span className={`fw-semibold ${reached ? 'text-success' : ''}`}>
+                              {formatMoney(donut.stillNeeded, currency)}
+                            </span>
+                          </div>
+                          {reached && (
+                            <span className="badge bg-success align-self-start mt-2">
+                              {t('objectives_goalsReached')}
+                            </span>
+                          )}
+
+                          <div className="mt-3 pt-2 border-top">
+                            <div className="small text-muted mb-1">{t('objectives_goalsAllocations')}</div>
+                            {goalAllocations.length === 0 ? (
+                              <small className="text-muted">{t('objectives_goalsNoAllocation')}</small>
+                            ) : (
+                              goalAllocations.map((allocation) => (
+                                <div
+                                  key={String(allocation.accountId)}
+                                  className="d-flex justify-content-between small gap-2"
+                                >
+                                  <span className="text-truncate">
+                                    {accountNameOf(allocation.accountId)}
+                                  </span>
+                                  <span className="fw-semibold flex-shrink-0">
+                                    {formatMoney(Number(allocation.amount) || 0, currency)}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </Col>
+                    );
+                  })}
+                </Row>
+              )}
+                </>
+              )}
             </CardBody>
           </Card>
         </Col>
@@ -705,7 +1012,11 @@ export default function ObjectivesPage() {
       ) : entries.length === 0 ? (
         <Card className="dashboard-card border-0 shadow-sm">
           <CardBody className="p-5 text-center text-muted">
-            {t('objectives_empty')}
+            <p className="mb-3">{t('objectives_empty')}</p>
+            <Button color="primary" className="btn-custom" onClick={openNewEntry}>
+              <FontAwesomeIcon icon={faPlus} className="me-2" />
+              {t('objectives_addEntry')}
+            </Button>
           </CardBody>
         </Card>
       ) : (
@@ -780,7 +1091,13 @@ export default function ObjectivesPage() {
             <Col xs={12}>
               <Card className="dashboard-card border-0 shadow-sm">
                 <CardBody className="p-4">
-                  <h5 className="fw-bold mb-3">{t('objectives_tableTitle')} {selectedYear}</h5>
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 className="fw-bold mb-0">{t('objectives_tableTitle')} {selectedYear}</h5>
+                    <Button color="primary" className="btn-custom" onClick={openNewEntry}>
+                      <FontAwesomeIcon icon={faPlus} className="me-2" />
+                      {t('objectives_addEntry')}
+                    </Button>
+                  </div>
                   {selectedIds.length > 0 && (
                     <div className="bulkBar d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 mb-3 rounded">
                       <span className="fw-semibold small">
@@ -918,6 +1235,7 @@ export default function ObjectivesPage() {
 
       <FloatingActionMenu
         items={[
+          { key: 'add-goal', label: t('objectives_goalsAdd'), icon: faBullseye, onClick: openNewGoal },
           { key: 'add-entry', label: t('objectives_addEntry'), icon: faPlus, onClick: openNewEntry },
         ]}
       />
@@ -1080,6 +1398,8 @@ export default function ObjectivesPage() {
           </div>
         </ModalFooter>
       </Modal>
+
+      <GoalModal isOpen={goalModalOpen} toggle={closeGoalModal} goal={editingGoal} />
     </Container>
   );
 }

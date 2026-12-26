@@ -21,6 +21,7 @@ import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { useThemeMode, getChartTheme } from '../../helpers/theme';
 import MonthPicker from '../../components/ui/MonthPicker';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
+import LoadingBlock from '../../components/ui/LoadingBlock';
 import {
   computeMonthSummary, getMonthSeries, getCategoryTotals, getRecurringProjection,
   filterTransactionsForStats, filterRecurringForStats,
@@ -36,11 +37,16 @@ export default function StatsPage() {
   const chartTheme = getChartTheme(themeMode);
 
   const { categories } = useSelector((state) => state.categories.value);
+  const categoriesLoading = useSelector((state) => state.categories.loading);
   const { accounts } = useSelector((state) => state.accounts.value);
+  const accountsLoading = useSelector((state) => state.accounts.loading);
   const { transactions } = useSelector((state) => state.transactions.value);
+  const transactionsLoading = useSelector((state) => state.transactions.loading);
   const { recurring } = useSelector((state) => state.recurring.value);
+  const recurringLoading = useSelector((state) => state.recurring.loading);
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
+  const loading = accountsLoading || categoriesLoading || transactionsLoading || recurringLoading;
 
   const statsTransactions = useMemo(
     () => filterTransactionsForStats(transactions, accounts),
@@ -250,6 +256,14 @@ export default function StatsPage() {
         </Col>
       </Row>
 
+      {loading ? (
+        <Card className="dashboard-card border-0 shadow-sm">
+          <CardBody>
+            <LoadingBlock minHeight={320} />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
       <Row className="g-3 mb-4">
         <Col lg={3} md={6} xs={6}>
           <Card className="dashboard-card border-0 shadow-sm h-100">
@@ -537,6 +551,8 @@ export default function StatsPage() {
           </Card>
         </Col>
       </Row>
+        </>
+      )}
     </Container>
   );
 }

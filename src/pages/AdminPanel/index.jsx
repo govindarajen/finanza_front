@@ -62,7 +62,7 @@ export default function AdminPanel() {
   } = useSelector((state) => state.admin);
 
   const isUserAdmin = isAdmin(account?.rights);
-  const hasAccount = !!localStorage.getItem('token');
+  const hasAccount = !!account?.username;
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(emptyCreateForm);

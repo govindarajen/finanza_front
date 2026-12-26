@@ -38,6 +38,7 @@ import { dictionary } from '../../helpers/dictionary';
 import MonthPicker from '../../components/ui/MonthPicker';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import LoadingBlock from '../../components/ui/LoadingBlock';
 
 ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
 
@@ -49,10 +50,15 @@ export default function Dashboard() {
   const chartTheme = getChartTheme(themeMode);
 
   const { accounts } = useSelector((state) => state.accounts.value);
+  const accountsLoading = useSelector((state) => state.accounts.loading);
   const { categories } = useSelector((state) => state.categories.value);
+  const categoriesLoading = useSelector((state) => state.categories.loading);
   const { transactions } = useSelector((state) => state.transactions.value);
+  const transactionsLoading = useSelector((state) => state.transactions.loading);
   const { recurring } = useSelector((state) => state.recurring.value);
+  const recurringLoading = useSelector((state) => state.recurring.loading);
   const { profile } = useSelector((state) => state.profile.value);
+  const loading = accountsLoading || categoriesLoading || transactionsLoading || recurringLoading;
 
   const [selectedMonth, setSelectedMonth] = useState(todayMonth());
   const [transactionModalOpen, setTransactionModalOpen] = useState(false);
@@ -306,6 +312,14 @@ export default function Dashboard() {
         </Col>
       </Row>
 
+      {loading ? (
+        <Card className="dashboard-card border-0 shadow-sm">
+          <CardBody>
+            <LoadingBlock minHeight={320} />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
       <Row className="g-3 mb-4">
         <Col lg={2} md={4} xs={6}>
           <Card className="dashboard-card h-100 border-0 shadow-sm">
@@ -825,6 +839,8 @@ export default function Dashboard() {
           </Card>
         </Col>
       </Row>
+        </>
+      )}
 
       <FloatingActionMenu
         items={[

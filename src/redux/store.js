@@ -11,6 +11,7 @@ import transactionsSlice from './transactions/transactionsReducer.js';
 import recurringSlice from './recurring/recurringReducer.js';
 import profileSlice from './profile/profileReducer.js';
 import totaleObbSlice from './totaleObb/totaleObbReducer.js';
+import goalsSlice from './goals/goalsReducer.js';
 import vehiclesSlice from './vehicles/vehiclesReducer.js';
 
 import rootSaga from './rootSaga.js';
@@ -20,7 +21,7 @@ const persistConfig = {
     storage,
     // Only the session/account state is persisted locally. All finance data
     // is encrypted in MongoDB and re-fetched from the API on page load.
-    blacklist: ['admin', 'accounts', 'categories', 'transactions', 'recurring', 'profile', 'totaleObb', 'vehicles'],
+    blacklist: ['admin', 'accounts', 'categories', 'transactions', 'recurring', 'profile', 'totaleObb', 'goals', 'vehicles'],
 };
 
 const rootReducer = combineReducers({
@@ -32,6 +33,7 @@ const rootReducer = combineReducers({
     recurring: recurringSlice,
     profile: profileSlice,
     totaleObb: totaleObbSlice,
+    goals: goalsSlice,
     vehicles: vehiclesSlice,
 });
 

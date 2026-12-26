@@ -1,22 +1,28 @@
 import axios from 'axios';
+import { startApiLoading, stopApiLoading } from './apiLoading';
+
+// Auth token now lives in an httpOnly cookie set by the backend.
+// Remove any legacy token stored by older versions of the app.
+try {
+    localStorage.removeItem('token');
+} catch {
+    // ignore storage errors
+}
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api',
     timeout: 30000, // 30 seconds timeout
+    withCredentials: true, // send/receive the auth cookie
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
     }
 });
 
 apiClient.interceptors.request.use(
     config => {
-        // Add token to headers if available
-        const token = localStorage.getItem('token');
-        if (token) {
-            config.headers['Authorization'] = `Bearer ${token}`;
-        }
+        config.__apiLoadingTracked = true;
+        startApiLoading();
         return config;
     },
     error => {
@@ -24,24 +30,28 @@ apiClient.interceptors.request.use(
     }
 );
 
+function releaseApiLoading(config) {
+    if (config?.__apiLoadingTracked) {
+        config.__apiLoadingTracked = false;
+        stopApiLoading();
+    }
+}
+
 apiClient.interceptors.response.use(
     response => {
-        if(response?.data?.token) {
-            // Save token to localStorage if present in response
-            localStorage.setItem('token', response.data.token);
-            // Update the Authorization header for future requests
-            apiClient.defaults.headers['Authorization'] = `Bearer ${response.data.token}`;
-        }
+        releaseApiLoading(response.config);
         return response;
     },
     error => {
-        if (error.response && error.response.status === 401) {
-            // Only clear + redirect when a session actually existed (a failed
-            // login attempt also returns 401 and must not trigger a redirect loop).
-            const token = localStorage.getItem('token');
-            if (token) {
-                localStorage.removeItem('token');
-                localStorage.removeItem('persist:root');
+        releaseApiLoading(error.config);
+        const url = error.config?.url || '';
+        const isAuthEndpoint = /\/users\/(login|register|forgot-password|reset-password|logout)\b/.test(url);
+        if (error.response && error.response.status === 401 && !isAuthEndpoint) {
+            // Session expired or cookie missing/invalid: clear persisted app
+            // state and send the user back to the login page.
+            localStorage.removeItem('token');
+            localStorage.removeItem('persist:root');
+            if (window.location.pathname !== '/login') {
                 window.location.replace('/login');
             }
         }

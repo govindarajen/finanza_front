@@ -14,6 +14,7 @@ import {
 import TableList from '../../components/ui/tables/TableList';
 import FloatingActionMenu from '../../components/ui/FloatingActionMenu';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
+import LoadingBlock from '../../components/ui/LoadingBlock';
 import VehicleModal from '../../components/Modals/VehicleModal';
 import RefuelModal from '../../components/Modals/RefuelModal';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
@@ -300,6 +301,18 @@ export default function CarPage() {
           </Card>
         </Col>
       </Row>
+
+      {loading && !vehicle && (
+        <Row className="g-3">
+          <Col xs={12}>
+            <Card className="dashboard-card border-0 shadow-sm">
+              <CardBody>
+                <LoadingBlock minHeight={200} />
+              </CardBody>
+            </Card>
+          </Col>
+        </Row>
+      )}
 
       {!vehicle && !loading && (
         <Row className="g-3">

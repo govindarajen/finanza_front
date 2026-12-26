@@ -49,5 +49,6 @@ export function getChartTheme(mode) {
     ticks: light ? '#64748B' : '#94A3B8',
     grid: light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.10)',
     pieBorder: light ? '#FFFFFF' : '#0F172A',
+    track: light ? '#E2E8F0' : '#1E293B',
   };
 }

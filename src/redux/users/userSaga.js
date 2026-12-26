@@ -34,11 +34,15 @@ function* updateUserPref(action) {
 }
 
 function* logoutSaga() {
-    // Remove token and clear localStorage
+    try {
+        yield call([apiClient, apiClient.post], '/users/logout');
+    } catch {
+        // Even if the request fails, clear local state and leave.
+    }
     localStorage.removeItem('token');
-    localStorage.clear();
-    window.location.reload(); // Reload the page to reset the state
-    // Optionally, redirect or perform other side effects
+    localStorage.removeItem('persist:root');
+    sessionStorage.clear();
+    window.location.replace('/login');
 }
 
 

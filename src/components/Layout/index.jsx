@@ -7,6 +7,7 @@ import Topbar from './Topbar';
 import { Container } from 'reactstrap';
 import ProtectedRoute from './ProtectedRoute';
 import Footer from './Footer';
+import GlobalApiLoader from '../ui/GlobalApiLoader';
 
 export default function Layout({ children }) {
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -70,6 +71,7 @@ export default function Layout({ children }) {
     return (
         <Container fluid id="layoutContainer" className="app-shell p-0 m-0">
             <ProtectedRoute>
+                <GlobalApiLoader />
                 <NavBar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
                 {sidebarOpen && (
                     <div className="sidebarOverlay" onClick={() => setSidebarOpen(false)} />
