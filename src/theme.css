@@ -2311,3 +2311,77 @@ code {
 .collapsible-section-chevron.open {
     transform: rotate(180deg);
 }
+
+/* Confirm action dropdown (regenerate recurrence) */
+.confirmActionMenu {
+    max-width: min(272px, calc(100vw - 16px));
+    padding: 8px !important;
+}
+
+.confirmActionHelp {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: var(--fz-muted);
+    white-space: normal;
+}
+
+.confirmActionMenu .confirmActionConfirm {
+    color: var(--fz-warning) !important;
+    font-weight: 600;
+}
+
+.confirmActionMenu .confirmActionConfirm:hover,
+.confirmActionMenu .confirmActionConfirm:focus {
+    background: rgba(251, 191, 36, 0.14) !important;
+    color: var(--fz-warning) !important;
+}
+
+/* Confirm action dropdown checkbox */
+.confirmActionCheck {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--fz-text-2);
+}
+
+.confirmActionCheck:hover {
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.confirmActionCheckbox {
+    flex-shrink: 0;
+    margin-top: 2px;
+    accent-color: var(--fz-warning);
+    cursor: pointer;
+}
+
+/* Recurring occurrence already passed */
+.recurring-date-pill.passed {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #FCD34D;
+}
+
+/* Manual / prefilled charges KPI */
+.manualChargesKpi {
+    min-width: 120px;
+}
+
+@media (max-width: 575.98px) {
+    .manualChargesKpi {
+        min-width: 0;
+        width: 100%;
+    }
+}
+
+.badge.bg-warning {
+    background: rgba(251, 191, 36, 0.16) !important;
+    color: #FCD34D !important;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+}

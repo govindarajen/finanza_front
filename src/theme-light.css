@@ -512,3 +512,31 @@ html[data-theme="light"] .recurring-date-pill.transfer {
     border-color: rgba(37, 99, 235, 0.28);
     color: #1D4ED8;
 }
+
+/* Confirm action dropdown (regenerate recurrence) */
+html[data-theme="light"] .confirmActionMenu .confirmActionConfirm {
+    color: #D97706 !important;
+}
+
+html[data-theme="light"] .confirmActionMenu .confirmActionConfirm:hover,
+html[data-theme="light"] .confirmActionMenu .confirmActionConfirm:focus {
+    background: rgba(217, 119, 6, 0.12) !important;
+    color: #B45309 !important;
+}
+
+html[data-theme="light"] .confirmActionHelp {
+    color: #64748B;
+}
+
+/* Recurring occurrence already passed — light mode */
+html[data-theme="light"] .recurring-date-pill.passed {
+    background: rgba(217, 119, 6, 0.12);
+    border-color: rgba(217, 119, 6, 0.40);
+    color: #B45309;
+}
+
+html[data-theme="light"] .badge.bg-warning {
+    background: rgba(217, 119, 6, 0.12) !important;
+    color: #B45309 !important;
+    border-color: rgba(217, 119, 6, 0.40);
+}

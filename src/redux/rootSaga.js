@@ -9,6 +9,7 @@ import recurringSaga from './recurring/recurringSaga';
 import profileSaga from './profile/profileSaga';
 import totaleObbSaga from './totaleObb/totaleObbSaga';
 import goalsSaga from './goals/goalsSaga';
+import manualChargesSaga from './manualCharges/manualChargesSaga';
 import vehiclesSaga from './vehicles/vehiclesSaga';
 
 export default function* rootSaga() {
@@ -22,6 +23,7 @@ export default function* rootSaga() {
         profileSaga(),
         totaleObbSaga(),
         goalsSaga(),
+        manualChargesSaga(),
         vehiclesSaga(),
     ]);
 }
