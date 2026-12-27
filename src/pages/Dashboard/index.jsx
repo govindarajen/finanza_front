@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,7 @@ import {
   computeAccountBalances, computeMonthSummary, getMonthSeries, getCategoryTotals,
   getMonthlyFixedTotals, getUpcomingEvents, computeAccountUnspent, filterTransactionsForStats,
   filterRecurringForStats, isAccountIncludedInStats, monthLabel, monthShortLabel,
-  prevMonth, todayMonth, todayStr, formatMoney, monthOf,
+  prevMonth, todayStr, formatMoney, monthOf, budgetPeriodLabel,
 } from '../../helpers/finance';
 import { dictionary } from '../../helpers/dictionary';
 import MonthPicker from '../../components/ui/MonthPicker';
@@ -60,7 +60,10 @@ export default function Dashboard() {
   const { profile } = useSelector((state) => state.profile.value);
   const loading = accountsLoading || categoriesLoading || transactionsLoading || recurringLoading;
 
-  const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const salaryDay = Number(profile?.salaryDay) || 1;
+  const currentBudgetMonth = monthOf(todayStr(), salaryDay);
+  const [selectedMonth, setSelectedMonth] = useState(currentBudgetMonth);
+  const monthTouchedRef = useRef(false);
   const [transactionModalOpen, setTransactionModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
@@ -74,6 +77,10 @@ export default function Dashboard() {
     dispatch(getAllTransactionsRequest());
     dispatch(getAllRecurringRequest());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (!monthTouchedRef.current) setSelectedMonth(currentBudgetMonth);
+  }, [currentBudgetMonth]);
 
   const currency = profile?.currency || 'EUR';
   const activeAccounts = useMemo(
@@ -102,27 +109,29 @@ export default function Dashboard() {
     .reduce((sum, account) => sum + (balances[account._id] || 0), 0);
 
   const monthStats = useMemo(
-    () => computeMonthSummary(statsTransactions, selectedMonth),
-    [statsTransactions, selectedMonth]
+    () => computeMonthSummary(statsTransactions, selectedMonth, salaryDay),
+    [statsTransactions, selectedMonth, salaryDay]
   );
   const series6 = useMemo(
-    () => getMonthSeries(statsTransactions, selectedMonth, 6),
-    [statsTransactions, selectedMonth]
+    () => getMonthSeries(statsTransactions, selectedMonth, 6, salaryDay),
+    [statsTransactions, selectedMonth, salaryDay]
   );
   const expenseByCategory = useMemo(
-    () => getCategoryTotals(statsTransactions, categories, { month: selectedMonth, type: 'expense' }),
-    [statsTransactions, categories, selectedMonth]
+    () => getCategoryTotals(statsTransactions, categories, {
+      month: selectedMonth, type: 'expense', startDay: salaryDay,
+    }),
+    [statsTransactions, categories, selectedMonth, salaryDay]
   );
   const planned = useMemo(
-    () => getMonthlyFixedTotals(statsRecurring, selectedMonth),
-    [statsRecurring, selectedMonth]
+    () => getMonthlyFixedTotals(statsRecurring, selectedMonth, salaryDay),
+    [statsRecurring, selectedMonth, salaryDay]
   );
   const recentTransactions = useMemo(
     () => statsTransactions
-      .filter((tx) => monthOf(tx.date) === selectedMonth)
+      .filter((tx) => monthOf(tx.date, salaryDay) === selectedMonth)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
       .slice(0, 5),
-    [statsTransactions, selectedMonth]
+    [statsTransactions, selectedMonth, salaryDay]
   );
 
   const today = todayStr();
@@ -145,9 +154,11 @@ export default function Dashboard() {
     () => computeAccountUnspent(
       statsAccounts,
       statsTransactions,
-      unspentPeriod === 'year' ? { year: selectedYearOfMonth } : { month: selectedMonth }
+      unspentPeriod === 'year'
+        ? { year: selectedYearOfMonth, startDay: salaryDay }
+        : { month: selectedMonth, startDay: salaryDay }
     ),
-    [statsAccounts, statsTransactions, unspentPeriod, selectedMonth, selectedYearOfMonth]
+    [statsAccounts, statsTransactions, unspentPeriod, selectedMonth, selectedYearOfMonth, salaryDay]
   );
   const unspentRows = useMemo(
     () => (
@@ -277,20 +288,23 @@ export default function Dashboard() {
             <CardBody className="d-flex flex-wrap justify-content-between align-items-center p-4 gap-3">
               <div>
                 <h1 className="display-6 fw-bold text-primary mb-1">{t('dashboard_title')}</h1>
-                <p className="text-muted mb-0 text-capitalize">{monthLabel(selectedMonth, locale)}</p>
+                <p className="text-muted mb-0 text-capitalize">
+                  {monthLabel(selectedMonth, locale)} · {t('period')} : {budgetPeriodLabel(selectedMonth, salaryDay, locale)}
+                </p>
               </div>
               <div className="d-flex flex-wrap align-items-center gap-2">
                 <div className="d-flex align-items-center gap-2">
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                  <Button color="light" size="sm" onClick={() => { monthTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, 1)); }} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                  <MonthPicker value={selectedMonth} onChange={(month) => { monthTouchedRef.current = true; setSelectedMonth(month); }} />
+                  <Button color="light" size="sm" onClick={() => { monthTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, -1)); }} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
                   <ResetFiltersButton
                     onClick={() => {
-                      setSelectedMonth(todayMonth());
+                      monthTouchedRef.current = false;
+                      setSelectedMonth(currentBudgetMonth);
                       setUnspentPeriod('month');
                       setUnspentAccountFilter('all');
                     }}

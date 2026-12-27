@@ -75,7 +75,11 @@ function* deleteRecurringSaga(action) {
 
 function* applyRecurringSaga(action) {
   try {
-    const response = yield call([apiClient, apiClient.post], '/recurring/apply', { month: action.payload.month });
+    const response = yield call(
+      [apiClient, apiClient.post],
+      '/recurring/apply',
+      { month: action.payload.month, startDay: action.payload.startDay }
+    );
     if (response.status === 200) {
       yield put(applyRecurringSuccess(response.data.created || 0));
       yield put(getAllTransactionsRequest());
@@ -90,7 +94,7 @@ function* applyRecurringSaga(action) {
 function* applyRecurringRuleSaga(action) {
   try {
     const {
-      ruleId, month, force, useToday, today,
+      ruleId, month, force, useToday, today, startDay,
     } = action.payload;
     const response = yield call(
       [apiClient, apiClient.post],
@@ -100,6 +104,7 @@ function* applyRecurringRuleSaga(action) {
         force: force === true,
         useToday: force === true && useToday === true,
         today,
+        startDay,
       }
     );
     if (response.status === 200) {

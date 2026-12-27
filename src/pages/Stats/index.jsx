@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,7 @@ import LoadingBlock from '../../components/ui/LoadingBlock';
 import {
   computeMonthSummary, getMonthSeries, getCategoryTotals, getRecurringProjection,
   filterTransactionsForStats, filterRecurringForStats,
-  formatMoney, monthShortLabel, monthLabel, prevMonth, todayMonth, pad2,
+  formatMoney, monthShortLabel, monthLabel, prevMonth, pad2, monthOf, todayStr, budgetPeriodLabel,
 } from '../../helpers/finance';
 
 ChartJS.register(ArcElement, Tooltip, Legend, ChartDataLabels, CategoryScale, LinearScale, BarElement);
@@ -47,6 +47,8 @@ export default function StatsPage() {
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
   const loading = accountsLoading || categoriesLoading || transactionsLoading || recurringLoading;
+  const salaryDay = Number(profile?.salaryDay) || 1;
+  const currentBudgetMonth = monthOf(todayStr(), salaryDay);
 
   const statsTransactions = useMemo(
     () => filterTransactionsForStats(transactions, accounts),
@@ -60,10 +62,17 @@ export default function StatsPage() {
 
   const now = new Date();
   const currentYear = String(now.getFullYear());
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const [selectedYear, setSelectedYear] = useState(currentBudgetMonth.slice(0, 4));
+  const [selectedMonth, setSelectedMonth] = useState(currentBudgetMonth);
+  const periodTouchedRef = useRef(false);
   const [scope, setScope] = useState('year');
   const [breakdownType, setBreakdownType] = useState('expense');
+
+  useEffect(() => {
+    if (periodTouchedRef.current) return;
+    setSelectedMonth(currentBudgetMonth);
+    setSelectedYear(currentBudgetMonth.slice(0, 4));
+  }, [currentBudgetMonth]);
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -84,8 +93,8 @@ export default function StatsPage() {
   );
 
   const monthlyRows = useMemo(
-    () => months.map((month) => computeMonthSummary(statsTransactions, month)),
-    [months, statsTransactions]
+    () => months.map((month) => computeMonthSummary(statsTransactions, month, salaryDay)),
+    [months, statsTransactions, salaryDay]
   );
 
   const yearTotals = useMemo(() => {
@@ -108,8 +117,8 @@ export default function StatsPage() {
     : 0;
 
   const sixMonths = useMemo(
-    () => getMonthSeries(statsTransactions, selectedMonth, 6),
-    [statsTransactions, selectedMonth]
+    () => getMonthSeries(statsTransactions, selectedMonth, 6, salaryDay),
+    [statsTransactions, selectedMonth, salaryDay]
   );
   const sixTotals = useMemo(() => {
     const income = sixMonths.reduce((sum, row) => sum + row.income, 0);
@@ -119,14 +128,14 @@ export default function StatsPage() {
 
   const categoryTotals = useMemo(
     () => getCategoryTotals(statsTransactions, categories, scope === 'year'
-      ? { year: selectedYear, type: breakdownType }
-      : { month: selectedMonth, type: breakdownType }),
-    [statsTransactions, categories, scope, selectedYear, selectedMonth, breakdownType]
+      ? { year: selectedYear, type: breakdownType, startDay: salaryDay }
+      : { month: selectedMonth, type: breakdownType, startDay: salaryDay }),
+    [statsTransactions, categories, scope, selectedYear, selectedMonth, breakdownType, salaryDay]
   );
 
   const projection = useMemo(
-    () => getRecurringProjection(statsRecurring, todayMonth(), 6),
-    [statsRecurring]
+    () => getRecurringProjection(statsRecurring, currentBudgetMonth, 6, salaryDay),
+    [statsRecurring, currentBudgetMonth, salaryDay]
   );
   const projectionNet = projection.reduce((sum, row) => sum + row.net, 0);
   const projectionIncome = projection.reduce((sum, row) => sum + row.income, 0);
@@ -226,26 +235,27 @@ export default function StatsPage() {
                 <p className="text-muted mb-0">{t('stats_subtitle')}</p>
               </div>
               <div className="d-flex flex-wrap align-items-center gap-2">
-                <Button color="light" size="sm" onClick={() => setSelectedYear(String(Number(selectedYear) - 1))} aria-label={t('previousYear')}>
+                <Button color="light" size="sm" onClick={() => { periodTouchedRef.current = true; setSelectedYear(String(Number(selectedYear) - 1)); }} aria-label={t('previousYear')}>
                   <FontAwesomeIcon icon={faChevronLeft} />
                 </Button>
                 <select
                   className="form-select"
                   style={{ width: 120 }}
                   value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
+                  onChange={(e) => { periodTouchedRef.current = true; setSelectedYear(e.target.value); }}
                 >
                   {years.map((year) => (
                     <option key={year} value={year}>{year}</option>
                   ))}
                 </select>
-                <Button color="light" size="sm" onClick={() => setSelectedYear(String(Number(selectedYear) + 1))} aria-label={t('nextYear')}>
+                <Button color="light" size="sm" onClick={() => { periodTouchedRef.current = true; setSelectedYear(String(Number(selectedYear) + 1)); }} aria-label={t('nextYear')}>
                   <FontAwesomeIcon icon={faChevronRight} />
                 </Button>
                 <ResetFiltersButton
                   onClick={() => {
-                    setSelectedYear(todayMonth().slice(0, 4));
-                    setSelectedMonth(todayMonth());
+                    periodTouchedRef.current = false;
+                    setSelectedYear(currentBudgetMonth.slice(0, 4));
+                    setSelectedMonth(currentBudgetMonth);
                     setScope('year');
                     setBreakdownType('expense');
                   }}
@@ -357,11 +367,31 @@ export default function StatsPage() {
                 </Button>
               </div>
               {scope === 'month' && (
-                <MonthPicker
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  className="mb-3"
-                />
+                <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                  <Button
+                    color="light"
+                    size="sm"
+                    onClick={() => { periodTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, 1)); }}
+                    aria-label={t('previousMonth')}
+                  >
+                    <FontAwesomeIcon icon={faChevronLeft} />
+                  </Button>
+                  <MonthPicker
+                    value={selectedMonth}
+                    onChange={(month) => { periodTouchedRef.current = true; setSelectedMonth(month); }}
+                  />
+                  <Button
+                    color="light"
+                    size="sm"
+                    onClick={() => { periodTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, -1)); }}
+                    aria-label={t('nextMonth')}
+                  >
+                    <FontAwesomeIcon icon={faChevronRight} />
+                  </Button>
+                  <span className="small text-muted">
+                    {t('period')} : {budgetPeriodLabel(selectedMonth, salaryDay, locale)}
+                  </span>
+                </div>
               )}
               {categoryTotals.length > 0 ? (
                 <div style={{ height: 240 }}>
@@ -395,14 +425,19 @@ export default function StatsPage() {
         <Col lg={7}>
           <Card className="dashboard-card border-0 shadow-sm h-100">
             <CardBody className="p-4">
-              <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                <h5 className="fw-bold mb-0">{t('stats_6months')}</h5>
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div className="d-flex flex-wrap align-items-center gap-2">
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                  <h5 className="fw-bold mb-0">{t('stats_6months')}</h5>
+                  <small className="text-muted text-lowercase">
+                    {t('period')} : {budgetPeriodLabel(selectedMonth, salaryDay, locale)}
+                  </small>
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <Button color="light" size="sm" onClick={() => { periodTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, 1)); }} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                  <MonthPicker value={selectedMonth} onChange={(month) => { periodTouchedRef.current = true; setSelectedMonth(month); }} />
+                  <Button color="light" size="sm" onClick={() => { periodTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, -1)); }} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
                 </div>
@@ -513,7 +548,7 @@ export default function StatsPage() {
                     {monthlyRows.map((row) => {
                       const hasActivity = row.income > 0 || row.expenses > 0;
                       return (
-                        <tr key={row.month} className={row.month === todayMonth() ? 'table-light fw-semibold' : ''}>
+                        <tr key={row.month} className={row.month === currentBudgetMonth ? 'table-light fw-semibold' : ''}>
                           <td className="text-capitalize">{monthLabel(row.month, locale)}</td>
                           <td className="text-end text-success">{formatMoney(row.income, currency)}</td>
                           <td className="text-end text-danger">{formatMoney(row.expenses, currency)}</td>

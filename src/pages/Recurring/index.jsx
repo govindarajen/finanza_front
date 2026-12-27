@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
@@ -39,8 +39,8 @@ import {
 import { getAllTransactionsRequest } from '../../redux/transactions/transactionsReducer';
 import { dictionary } from '../../helpers/dictionary';
 import {
-  formatMoney, getMonthlyFixedTotals, occurrencesInMonth, monthLabel, prevMonth,
-  todayMonth, todayStr, dateInMonth,
+  formatMoney, getMonthlyFixedTotals, occurrencesInBudgetMonth, monthOf, monthLabel,
+  prevMonth, todayStr, dateInMonth, monthRange, budgetPeriodLabel,
 } from '../../helpers/finance';
 
 export default function RecurringPage() {
@@ -67,7 +67,10 @@ export default function RecurringPage() {
   const currency = profile?.currency || 'EUR';
   const loading = accountsLoading || categoriesLoading || recurringLoading || manualChargesLoading;
 
-  const [selectedMonth, setSelectedMonth] = useState(todayMonth());
+  const salaryDay = Number(profile?.salaryDay) || 1;
+  const currentBudgetMonth = monthOf(todayStr(), salaryDay);
+  const [selectedMonth, setSelectedMonth] = useState(currentBudgetMonth);
+  const monthTouchedRef = useRef(false);
   const [accountFilter, setAccountFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
@@ -75,6 +78,10 @@ export default function RecurringPage() {
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [editingManualCharge, setEditingManualCharge] = useState(null);
   const [manualDefaultType, setManualDefaultType] = useState('expense');
+
+  useEffect(() => {
+    if (!monthTouchedRef.current) setSelectedMonth(currentBudgetMonth);
+  }, [currentBudgetMonth]);
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -146,16 +153,16 @@ export default function RecurringPage() {
   // whenever transactions are generated/deleted.
   const rulesWithGeneration = useMemo(() => (
     filteredRecurring.map((rule) => {
-      const dates = occurrencesInMonth(rule, selectedMonth);
+      const dates = occurrencesInBudgetMonth(rule, selectedMonth, salaryDay);
       const alreadyGenerated = dates.length > 0
         && dates.every((date) => generatedKeys.has(`${rule._id}|${date}`));
       return { ...rule, _alreadyGenerated: alreadyGenerated };
     })
-  ), [filteredRecurring, selectedMonth, generatedKeys]);
+  ), [filteredRecurring, selectedMonth, generatedKeys, salaryDay]);
 
   const fixed = useMemo(
-    () => getMonthlyFixedTotals(filteredRecurring, selectedMonth),
-    [filteredRecurring, selectedMonth]
+    () => getMonthlyFixedTotals(filteredRecurring, selectedMonth, salaryDay),
+    [filteredRecurring, selectedMonth, salaryDay]
   );
   const { incomeRules, expenseRules, transferRules } = useMemo(() => {
     const income = [];
@@ -213,9 +220,17 @@ export default function RecurringPage() {
   };
 
   const handleGenerateManualCharge = (charge) => {
-    const year = Number(selectedMonth.slice(0, 4));
-    const monthNum = Number(selectedMonth.slice(5, 7));
-    const date = dateInMonth(year, monthNum, new Date().getDate());
+    const today = todayStr();
+    if (selectedMonth === currentBudgetMonth) {
+      dispatch(generateManualChargeRequest({ chargeId: charge._id, date: today }));
+      return;
+    }
+    const range = monthRange(selectedMonth, salaryDay);
+    const date = range?.startDate || dateInMonth(
+      Number(selectedMonth.slice(0, 4)),
+      Number(selectedMonth.slice(5, 7)),
+      new Date().getDate()
+    );
     dispatch(generateManualChargeRequest({ chargeId: charge._id, date }));
   };
 
@@ -227,7 +242,7 @@ export default function RecurringPage() {
   };
 
   const handleApply = () => {
-    dispatch(applyRecurringRequest({ month: selectedMonth }));
+    dispatch(applyRecurringRequest({ month: selectedMonth, startDay: salaryDay }));
   };
 
   const handleApplyRule = (rule, force = false, useToday = false) => {
@@ -237,11 +252,12 @@ export default function RecurringPage() {
       force,
       useToday,
       today: todayStr(),
+      startDay: salaryDay,
     }));
   };
 
   const occurrenceCell = (rule) => {
-    const dates = occurrencesInMonth(rule, selectedMonth);
+    const dates = occurrencesInBudgetMonth(rule, selectedMonth, salaryDay);
     const isTransfer = rule.type === 'transfer';
     const basePillClass = rule.type === 'income' ? 'income' : isTransfer ? 'transfer' : 'expense';
     const today = todayStr();
@@ -394,7 +410,7 @@ export default function RecurringPage() {
     let incomeCount = 0;
     transactions.forEach((tx) => {
       if (!tx.manualChargeId) return;
-      if (String(tx.date || '').slice(0, 7) !== selectedMonth) return;
+      if (monthOf(tx.date, salaryDay) !== selectedMonth) return;
       const amount = Number(tx.amount) || 0;
       const key = String(tx.manualChargeId);
       if (!byCharge[key]) byCharge[key] = { count: 0, total: 0 };
@@ -411,7 +427,7 @@ export default function RecurringPage() {
     return {
       byCharge, expenseTotal, expenseCount, incomeTotal, incomeCount,
     };
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, salaryDay]);
 
   const manualChargeColumns = [
     {
@@ -520,20 +536,24 @@ export default function RecurringPage() {
                 <p className="text-muted mb-0">{t('recurring_subtitle')}</p>
               </div>
               <div className="d-flex flex-wrap gap-2 align-items-center">
-                <div className="d-flex align-items-center gap-2">
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, 1))} aria-label={t('previousMonth')}>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <Button color="light" size="sm" onClick={() => { monthTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, 1)); }} aria-label={t('previousMonth')}>
                     <FontAwesomeIcon icon={faChevronLeft} />
                   </Button>
-                  <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
-                  <Button color="light" size="sm" onClick={() => setSelectedMonth(prevMonth(selectedMonth, -1))} aria-label={t('nextMonth')}>
+                  <MonthPicker value={selectedMonth} onChange={(month) => { monthTouchedRef.current = true; setSelectedMonth(month); }} />
+                  <Button color="light" size="sm" onClick={() => { monthTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, -1)); }} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
                   <ResetFiltersButton
                     onClick={() => {
-                      setSelectedMonth(todayMonth());
+                      monthTouchedRef.current = false;
+                      setSelectedMonth(currentBudgetMonth);
                       setAccountFilter('all');
                     }}
                   />
+                  <span className="small text-muted">
+                    {t('period')} : {budgetPeriodLabel(selectedMonth, salaryDay, i18n.language)}
+                  </span>
                 </div>
                 <div className="d-flex align-items-center gap-2 recurring-account-filter">
                   <FontAwesomeIcon icon={faFilter} className="text-muted" />
@@ -622,7 +642,9 @@ export default function RecurringPage() {
         <Col lg={3} md={12} xs={12}>
           <Card className="dashboard-card border-0 shadow-sm h-100">
             <CardBody className="p-3 d-flex flex-column justify-content-center h-100">
-              <div className="small text-muted mb-2 text-capitalize">{monthLabel(selectedMonth, i18n.language)}</div>
+              <div className="small text-muted mb-2 text-capitalize">
+                {monthLabel(selectedMonth, i18n.language)}
+              </div>
               <div className="d-flex align-items-center gap-2">
                 <Button
                   color="primary"

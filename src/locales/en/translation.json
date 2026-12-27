@@ -245,6 +245,9 @@
   "settings_kind_income": "Income",
   "settings_monthlyObjective": "Monthly savings objective",
   "settings_monthlyObjectiveHelp": "Amount you want to keep unspent each month (0 to disable).",
+  "settings_salaryDay": "Budget month start day (salary day)",
+  "settings_salaryDayHelp": "Day used to start each budget month: each period runs from this day to the day before the next one. Days 2-15 name the period after its start month; days 16-31 name it after the month it ends in. Example: 20 → budget month 'January' runs from December 20 to January 19, so income received on December 20 is used for January; a December 1 expense stays in December. Set 1 for calendar months (1st to end of month).",
+  "settings_salaryDayPreview": "Current budget month: {{period}}",
   "settings_noCategories": "No categories.",
   "settings_objectivePreview": "Objective preview: {{amount}} per month",
   "settings_profile": "Budget preferences",
@@ -290,6 +293,7 @@
   "transaction_saved": "Transaction saved.",
   "transactions": "Transactions",
   "transactions_applyRecurring": "Generate monthly recurring",
+  "transactions_budgetMonth": "Budget month",
   "transactions_count": "Transactions",
   "transactions_empty": "No transactions",
   "transactions_filterAllMonths": "All months",
@@ -676,5 +680,6 @@
   "manualCharges_deleted": "Template deleted.",
   "manualCharges_labelRequired": "Label is required.",
   "manualCharges_amountRequired": "Amount must be greater than 0.",
-  "manualCharges_accountRequired": "Select an account."
+  "manualCharges_accountRequired": "Select an account.",
+  "period": "Period"
 }

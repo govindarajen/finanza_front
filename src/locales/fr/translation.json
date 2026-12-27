@@ -261,6 +261,9 @@
   "settings_kind_income": "Revenus",
   "settings_monthlyObjective": "Objectif d'épargne mensuel",
   "settings_monthlyObjectiveHelp": "Montant que vous souhaitez ne pas dépenser chaque mois (0 pour désactiver).",
+  "settings_salaryDay": "Jour de début du mois budgétaire (date de salaire)",
+  "settings_salaryDayHelp": "Jour utilisé pour commencer chaque mois budgétaire : chaque période va de ce jour au jour précédant le suivant. Les jours 2-15 donnent le nom du mois de début ; les jours 16-31 donnent le nom du mois de fin. Exemple : 20 → le mois budgétaire « Janvier » va du 20 décembre au 19 janvier ; un salaire reçu le 20 décembre sert pour janvier et une dépense du 1er décembre reste en décembre. Mettez 1 pour des mois calendaires (du 1er au dernier jour).",
+  "settings_salaryDayPreview": "Mois budgétaire actuel : {{period}}",
   "settings_noCategories": "Aucune catégorie.",
   "settings_objectivePreview": "Aperçu de l'objectif : {{amount}} par mois",
   "settings_profile": "Préférences du budget",
@@ -306,6 +309,7 @@
   "transaction_saved": "Transaction enregistrée.",
   "transactions": "Transactions",
   "transactions_applyRecurring": "Générer les récurrents du mois",
+  "transactions_budgetMonth": "Mois budgétaire",
   "transactions_count": "Transactions",
   "transactions_empty": "Aucune transaction",
   "transactions_filterAllMonths": "Tous les mois",
@@ -692,5 +696,6 @@
   "manualCharges_deleted": "Modèle supprimé.",
   "manualCharges_labelRequired": "Le libellé est requis.",
   "manualCharges_amountRequired": "Le montant doit être supérieur à 0.",
-  "manualCharges_accountRequired": "Sélectionnez un compte."
+  "manualCharges_accountRequired": "Sélectionnez un compte.",
+  "period": "Période"
 }

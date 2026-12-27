@@ -12,7 +12,7 @@ import {
 
 import { apiClient } from '../../helpers/apiHelper';
 import { dictionary } from '../../helpers/dictionary';
-import { formatMoney } from '../../helpers/finance';
+import { formatMoney, budgetPeriodLabel, monthOf, todayStr } from '../../helpers/finance';
 import { updateUserProfileRequest } from '../../redux/users/userReducer';
 import {
   getProfileRequest, updateProfileRequest, clearProfileSaved,
@@ -26,7 +26,7 @@ import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
 
 export default function SettingPage() {
   const dispatch = useDispatch();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { profile } = useSelector((state) => state.profile.value);
   const { saving, loading, lastSavedAt } = useSelector((state) => state.profile);
@@ -35,6 +35,7 @@ export default function SettingPage() {
 
   const [currency, setCurrency] = useState('EUR');
   const [monthlyObjective, setMonthlyObjective] = useState(0);
+  const [salaryDay, setSalaryDay] = useState(1);
   const [email, setEmail] = useState(account.email || '');
   const [sendingReset, setSendingReset] = useState(false);
   const [resetPreviewLink, setResetPreviewLink] = useState('');
@@ -49,6 +50,7 @@ export default function SettingPage() {
   useEffect(() => {
     setCurrency(profile?.currency || 'EUR');
     setMonthlyObjective(profile?.monthlyObjective ?? 0);
+    setSalaryDay(profile?.salaryDay ?? 1);
   }, [profile]);
 
   useEffect(() => {
@@ -62,9 +64,12 @@ export default function SettingPage() {
   }, [lastSavedAt, dispatch, t]);
 
   const handleSaveProfile = () => {
+    const safeSalaryDay = Math.min(31, Math.max(1, Math.floor(Number(salaryDay) || 1)));
+    setSalaryDay(safeSalaryDay);
     dispatch(updateProfileRequest({
       currency,
       monthlyObjective: Number(monthlyObjective) || 0,
+      salaryDay: safeSalaryDay,
     }));
     const nextEmail = email.trim();
     if (account._id && nextEmail.toLowerCase() !== String(account.email || '').toLowerCase()) {
@@ -186,6 +191,28 @@ export default function SettingPage() {
                   onChange={(e) => setMonthlyObjective(e.target.value)}
                 />
                 <small className="text-muted">{t('settings_monthlyObjectiveHelp')}</small>
+              </FormGroup>
+              <FormGroup>
+                <Label>{t('settings_salaryDay')}</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={salaryDay}
+                  onChange={(e) => setSalaryDay(e.target.value)}
+                />
+                <small className="text-muted d-block">{t('settings_salaryDayHelp')}</small>
+                {Number(salaryDay) > 1 && (
+                  <small className="text-primary d-block mt-1">
+                    {t('settings_salaryDayPreview', {
+                      period: budgetPeriodLabel(
+                        monthOf(todayStr(), salaryDay),
+                        salaryDay,
+                        i18n.language
+                      ),
+                    })}
+                  </small>
+                )}
               </FormGroup>
               {Number(monthlyObjective) > 0 && (
                 <p className="small text-muted mb-3">

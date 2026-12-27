@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faPlus, faRepeat, faArrowTrendUp, faArrowTrendDown, faScaleBalanced,
-  faPenToSquare,
+  faPenToSquare, faChevronLeft, faChevronRight,
 } from '@fortawesome/free-solid-svg-icons';
 
 import TableList from '../../components/ui/tables/TableList';
@@ -31,11 +31,13 @@ import {
 } from '../../redux/recurring/recurringReducer';
 import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { dictionary } from '../../helpers/dictionary';
-import { formatMoney, monthOf, todayMonth } from '../../helpers/finance';
+import {
+  formatMoney, monthOf, monthLabel, todayStr, budgetPeriodLabel, prevMonth,
+} from '../../helpers/finance';
 
 export default function TransactionsPage() {
   const dispatch = useDispatch();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { accounts } = useSelector((state) => state.accounts.value);
   const accountsLoading = useSelector((state) => state.accounts.loading);
@@ -47,11 +49,14 @@ export default function TransactionsPage() {
   const { applying, lastApplied } = useSelector((state) => state.recurring);
   const { profile } = useSelector((state) => state.profile.value);
   const currency = profile?.currency || 'EUR';
+  const salaryDay = Number(profile?.salaryDay) || 1;
+  const currentBudgetMonth = monthOf(todayStr(), salaryDay);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParam = searchParams.get('search') || '';
 
-  const [monthFilter, setMonthFilter] = useState(todayMonth());
+  const [monthFilter, setMonthFilter] = useState(currentBudgetMonth);
+  const monthTouchedRef = useRef(false);
   const [accountFilter, setAccountFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -60,6 +65,10 @@ export default function TransactionsPage() {
   useEffect(() => {
     setSearch(searchParam);
   }, [searchParam]);
+
+  useEffect(() => {
+    if (!monthTouchedRef.current) setMonthFilter(currentBudgetMonth);
+  }, [currentBudgetMonth]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState(null);
@@ -103,7 +112,7 @@ export default function TransactionsPage() {
     const query = search.trim().toLowerCase();
     return transactions
       .filter((tx) => {
-        if (monthFilter && monthOf(tx.date) !== monthFilter) return false;
+        if (monthFilter && monthOf(tx.date, salaryDay) !== monthFilter) return false;
         if (accountFilter !== 'all' && tx.accountId !== accountFilter && tx.toAccountId !== accountFilter) return false;
         if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
         if (categoryFilter !== 'all' && tx.categoryId !== categoryFilter) return false;
@@ -118,7 +127,7 @@ export default function TransactionsPage() {
         if (byDate !== 0) return byDate;
         return new Date(b.createdAt) - new Date(a.createdAt);
       });
-  }, [transactions, monthFilter, accountFilter, typeFilter, categoryFilter, search]);
+  }, [transactions, monthFilter, accountFilter, typeFilter, categoryFilter, search, salaryDay]);
 
   const summary = useMemo(() => {
     let income = 0;
@@ -134,7 +143,23 @@ export default function TransactionsPage() {
   }, [filtered]);
 
   const columns = [
-    { label: t('date'), field: 'dateLabel' },
+    {
+      label: t('date'),
+      field: 'dateLabel',
+      render: (row) => (
+        <div className="d-flex flex-wrap align-items-center gap-1">
+          <span>{row.dateLabel}</span>
+          {salaryDay > 1 && row.budgetMonthLabel && (
+            <span
+              className="badge bg-light text-muted"
+              title={t('transactions_budgetMonth')}
+            >
+              {monthLabel(row.budgetMonthLabel, i18n.language)}
+            </span>
+          )}
+        </div>
+      ),
+    },
     {
       label: t('label'),
       field: 'label',
@@ -192,13 +217,14 @@ export default function TransactionsPage() {
   const tableData = useMemo(() => filtered.map((tx) => ({
     ...tx,
     dateLabel: moment(tx.date).format('DD/MM/YYYY'),
+    budgetMonthLabel: monthOf(tx.date, salaryDay),
     typeLabel: t(`txType_${tx.type}`),
     categoryName: tx.type === 'transfer' ? t('txType_transfer') : categoryName(tx.categoryId),
     accountLabel: tx.type === 'transfer'
       ? `${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}`
       : accountName(tx.accountId),
     amountLabel: formatMoney(tx.amount, currency),
-  })), [filtered, accounts, categories, currency, t]);
+  })), [filtered, accounts, categories, currency, t, salaryDay]);
 
   const openNew = (type) => {
     setEditingTransaction(null);
@@ -213,7 +239,8 @@ export default function TransactionsPage() {
   };
 
   const resetFilters = () => {
-    setMonthFilter(todayMonth());
+    monthTouchedRef.current = false;
+    setMonthFilter(currentBudgetMonth);
     setAccountFilter('all');
     setTypeFilter('all');
     setCategoryFilter('all');
@@ -226,7 +253,7 @@ export default function TransactionsPage() {
       toast.warning(t('recurring_applyNoMonth'));
       return;
     }
-    dispatch(applyRecurringRequest({ month: monthFilter }));
+    dispatch(applyRecurringRequest({ month: monthFilter, startDay: salaryDay }));
   };
 
   return (
@@ -319,17 +346,46 @@ export default function TransactionsPage() {
         <Col xs={12}>
           <Card className="border-0 shadow-sm">
             <CardBody className="p-3">
-              <Row className="g-2 align-items-end">
+              <Row className="g-2 align-items-start">
                 <Col lg={3} md={6} xs={12}>
-                  <label className="form-label small text-muted mb-1">{t('month')}</label>
+                  <label className="form-label small text-muted mb-1">
+                    {t('period')}
+                    {monthFilter && (
+                      <span className="fw-normal text-lowercase">
+                        {' : '}{budgetPeriodLabel(monthFilter, salaryDay, i18n.language)}
+                      </span>
+                    )}
+                  </label>
                   <div className="d-flex gap-1 align-items-center">
+                    <Button
+                      color="light"
+                      size="sm"
+                      onClick={() => {
+                        monthTouchedRef.current = true;
+                        setMonthFilter(prevMonth(monthFilter || currentBudgetMonth, 1));
+                      }}
+                      aria-label={t('previousMonth')}
+                    >
+                      <FontAwesomeIcon icon={faChevronLeft} />
+                    </Button>
                     <MonthPicker
                       value={monthFilter}
-                      onChange={setMonthFilter}
+                      onChange={(month) => { monthTouchedRef.current = true; setMonthFilter(month); }}
                       allowEmpty
                       className="flex-grow-1"
                     />
-                    <Button size="sm" color="light" onClick={() => setMonthFilter('')} title={t('transactions_filterAllMonths')}>
+                    <Button
+                      color="light"
+                      size="sm"
+                      onClick={() => {
+                        monthTouchedRef.current = true;
+                        setMonthFilter(prevMonth(monthFilter || currentBudgetMonth, -1));
+                      }}
+                      aria-label={t('nextMonth')}
+                    >
+                      <FontAwesomeIcon icon={faChevronRight} />
+                    </Button>
+                    <Button size="sm" color="light" onClick={() => { monthTouchedRef.current = true; setMonthFilter(''); }} title={t('transactions_filterAllMonths')}>
                       {t('all')}
                     </Button>
                   </div>

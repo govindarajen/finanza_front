@@ -2,7 +2,52 @@ import moment from 'moment';
 
 export const pad2 = (n) => String(n).padStart(2, '0');
 
-export const monthOf = (date) => String(date || '').slice(0, 7);
+export const clampMonthStartDay = (startDay) => {
+  const n = Number(startDay);
+  return Number.isFinite(n) ? Math.min(31, Math.max(1, Math.floor(n))) : 1;
+};
+
+function periodStartInfo(monthKey, day) {
+  const [year, monthNum] = String(monthKey).split('-').map(Number);
+  const startDom = Math.min(day, daysInMonth(year, monthNum));
+  const nextKey = prevMonth(monthKey, -1);
+  const [nextYear, nextMonthNum] = nextKey.split('-').map(Number);
+  const nextStartDom = Math.min(day, daysInMonth(nextYear, nextMonthNum));
+  const endDt = new Date(Date.UTC(nextYear, nextMonthNum - 1, nextStartDom - 1));
+  const endDate = `${endDt.getUTCFullYear()}-${pad2(endDt.getUTCMonth() + 1)}-${pad2(endDt.getUTCDate())}`;
+  // Fixed naming rule so every budget month exists and periods stay consecutive:
+  // early salary days (2-15) name the period after its start month, late days
+  // (16-31) name it after the month it ends in (e.g. 20 Dec -> 19 Jan = January).
+  return {
+    startDate: `${monthKey}-${pad2(startDom)}`,
+    endDate,
+    labelMonth: day > 15 ? nextKey : monthKey,
+  };
+}
+
+/**
+ * Budget month key (YYYY-MM) containing a date, for a month starting on
+ * `startDay` (clamped to each month length). startDay=1 => calendar month.
+ * Each period runs from startDay to the day before the next startDay.
+ * Naming: startDay 2-15 => period named after its start month
+ * (startDay=10, 2026-12-10 -> "2026-12"); startDay 16-31 => named after the
+ * month it ends in (startDay=20, 2026-12-01 -> "2026-12" [20 Nov-19 Dec],
+ * 2026-12-20 -> "2027-01" [20 Dec-19 Jan]).
+ */
+export function monthOf(date, startDay = 1) {
+  const raw = String(date || '').slice(0, 10);
+  if (!raw) return '';
+  const calendarMonth = raw.slice(0, 7);
+  const day = clampMonthStartDay(startDay);
+  if (day <= 1) return calendarMonth;
+  const year = Number(raw.slice(0, 4));
+  const monthNum = Number(raw.slice(5, 7));
+  const dom = Number(raw.slice(8, 10));
+  if (!year || !monthNum || !dom) return calendarMonth;
+  const startThisMonth = Math.min(day, daysInMonth(year, monthNum));
+  const startMonthKey = dom >= startThisMonth ? calendarMonth : prevMonth(calendarMonth, 1);
+  return periodStartInfo(startMonthKey, day).labelMonth;
+}
 
 export const todayStr = () => moment().format('YYYY-MM-DD');
 
@@ -35,6 +80,45 @@ export function dateInMonth(year, monthNum, day) {
   const dim = daysInMonth(Number(year), Number(monthNum));
   const safeDay = Math.min(Math.max(Number(day) || 1, 1), dim);
   return `${year}-${pad2(monthNum)}-${pad2(safeDay)}`;
+}
+
+/**
+ * Date range [startDate, endDate] covered by budget month `monthKey`.
+ * The month is named after the calendar month containing most days of the
+ * period: startDay=20 => "2027-01" = 2026-12-20 .. 2027-01-19.
+ * startDay=1 => calendar month.
+ */
+export function monthRange(monthKey, startDay = 1) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthNum = Number(match[2]);
+  if (monthNum < 1 || monthNum > 12) return null;
+  const day = clampMonthStartDay(startDay);
+
+  if (day <= 1) {
+    const lastDom = daysInMonth(year, monthNum);
+    return {
+      startDate: `${monthKey}-01`,
+      endDate: `${monthKey}-${pad2(lastDom)}`,
+    };
+  }
+
+  const sameStart = periodStartInfo(monthKey, day);
+  const info = sameStart.labelMonth === monthKey
+    ? sameStart
+    : periodStartInfo(prevMonth(monthKey, 1), day);
+  return { startDate: info.startDate, endDate: info.endDate };
+}
+
+/** Human readable date-to-date period for a budget month. */
+export function budgetPeriodLabel(monthKey, startDay = 1, locale = 'fr') {
+  const range = monthRange(monthKey, startDay);
+  if (!range) return '';
+  const loc = String(locale || 'fr').startsWith('en') ? 'en' : 'fr';
+  const start = moment(range.startDate).locale(loc).format('DD MMM YYYY');
+  const end = moment(range.endDate).locale(loc).format('DD MMM YYYY');
+  return `${start} – ${end}`;
 }
 
 export const formatMoney = (amount, currency = 'EUR') => {
@@ -97,6 +181,21 @@ export function occurrencesInMonth(rule, month) {
   }
 
   return result;
+}
+
+/** Occurrence dates of a rule inside a budget month (startDay=1 => calendar month). */
+export function occurrencesInBudgetMonth(rule, monthKey, startDay = 1) {
+  const day = clampMonthStartDay(startDay);
+  if (day <= 1) return occurrencesInMonth(rule, monthKey);
+  const range = monthRange(monthKey, day);
+  if (!range) return [];
+  const startMonth = range.startDate.slice(0, 7);
+  const endMonth = range.endDate.slice(0, 7);
+  const dates = [...occurrencesInMonth(rule, startMonth)];
+  if (endMonth !== startMonth) dates.push(...occurrencesInMonth(rule, endMonth));
+  return [...new Set(dates)]
+    .filter((date) => date >= range.startDate && date <= range.endDate)
+    .sort();
 }
 
 export function isAccountIncludedInStats(account) {
@@ -162,7 +261,7 @@ export function computeStatsBalanceAt(accounts = [], transactions = [], dateStr)
  * Includes transfers so moving money between accounts keeps the total unchanged
  * while showing where the unspent money sits. Accounts excluded from stats are ignored.
  */
-export function computeAccountUnspent(accounts = [], transactions = [], { month = null, year = null } = {}) {
+export function computeAccountUnspent(accounts = [], transactions = [], { month = null, year = null, startDay = 1 } = {}) {
   const included = accounts.filter((account) => !account.isArchived && account.includeInStats !== false);
   const rowsByAccount = {};
   const rows = included.map((account) => {
@@ -172,9 +271,9 @@ export function computeAccountUnspent(accounts = [], transactions = [], { month 
   });
 
   transactions.forEach((tx) => {
-    const date = String(tx.date || '').slice(0, 10);
-    if (month && date.slice(0, 7) !== month) return;
-    if (!month && year && date.slice(0, 4) !== String(year)) return;
+    const mappedMonth = monthOf(tx.date, startDay);
+    if (month && mappedMonth !== month) return;
+    if (!month && year && mappedMonth.slice(0, 4) !== String(year)) return;
 
     const amount = Number(tx.amount) || 0;
     if (tx.type === 'income') {
@@ -226,14 +325,14 @@ export function computeAccountBalances(accounts = [], transactions = []) {
   return balances;
 }
 
-/** Income / expenses / leftover for one YYYY-MM month. */
-export function computeMonthSummary(transactions = [], month) {
+/** Income / expenses / leftover for one budget month YYYY-MM. */
+export function computeMonthSummary(transactions = [], month, startDay = 1) {
   let income = 0;
   let expenses = 0;
   let count = 0;
 
   transactions.forEach((tx) => {
-    if (monthOf(tx.date) !== month) return;
+    if (monthOf(tx.date, startDay) !== month) return;
     if (tx.type !== 'income' && tx.type !== 'expense') return;
     const amount = Number(tx.amount) || 0;
     if (tx.type === 'income') income += amount;
@@ -247,21 +346,26 @@ export function computeMonthSummary(transactions = [], month) {
 }
 
 /** Series of {month, label, income, expenses, leftover, savingsRate} ending at endMonth. */
-export function getMonthSeries(transactions = [], endMonth, count = 6) {
+export function getMonthSeries(transactions = [], endMonth, count = 6, startDay = 1) {
   const months = [];
   for (let i = count - 1; i >= 0; i -= 1) {
     months.push(prevMonth(endMonth, i));
   }
-  return months.map((month) => computeMonthSummary(transactions, month));
+  return months.map((month) => computeMonthSummary(transactions, month, startDay));
 }
 
-/** Expense/income totals grouped by category for a month or a year. */
-export function getCategoryTotals(transactions = [], categories = [], { month = null, year = null, type = 'expense' } = {}) {
+/** Expense/income totals grouped by category for a budget month or year. */
+export function getCategoryTotals(
+  transactions = [],
+  categories = [],
+  { month = null, year = null, type = 'expense', startDay = 1 } = {}
+) {
   const totals = {};
   transactions.forEach((tx) => {
     if (tx.type !== type) return;
-    if (month && monthOf(tx.date) !== month) return;
-    if (!month && year && String(tx.date || '').slice(0, 4) !== String(year)) return;
+    const mappedMonth = monthOf(tx.date, startDay);
+    if (month && mappedMonth !== month) return;
+    if (!month && year && mappedMonth.slice(0, 4) !== String(year)) return;
     const key = tx.categoryId ? String(tx.categoryId) : 'none';
     totals[key] = (totals[key] || 0) + (Number(tx.amount) || 0);
   });
@@ -282,14 +386,14 @@ export function getCategoryTotals(transactions = [], categories = [], { month = 
 }
 
 /** Fixed recurring income/expenses for a month (planned budget). */
-export function getMonthlyFixedTotals(recurring = [], month) {
+export function getMonthlyFixedTotals(recurring = [], month, startDay = 1) {
   let income = 0;
   let expenses = 0;
   const items = [];
 
   recurring.forEach((rule) => {
     if (!rule.active) return;
-    const dates = occurrencesInMonth(rule, month);
+    const dates = occurrencesInBudgetMonth(rule, month, startDay);
     if (!dates.length) return;
     const total = (Number(rule.amount) || 0) * dates.length;
     if (rule.type === 'income') income += total;
@@ -393,11 +497,11 @@ export function getUpcomingEvents(recurring = [], transactions = [], startDateSt
 }
 
 /** Projection of the next N months using active recurring rules only. */
-export function getRecurringProjection(recurring = [], startMonth, count = 6) {
+export function getRecurringProjection(recurring = [], startMonth, count = 6, startDay = 1) {
   const rows = [];
   for (let i = 0; i < count; i += 1) {
     const month = prevMonth(startMonth, -i);
-    const totals = getMonthlyFixedTotals(recurring, month);
+    const totals = getMonthlyFixedTotals(recurring, month, startDay);
     rows.push({ month, ...totals });
   }
   return rows;

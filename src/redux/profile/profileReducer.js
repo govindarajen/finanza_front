@@ -5,6 +5,7 @@ const initialState = {
     profile: {
       currency: 'EUR',
       monthlyObjective: 0,
+      salaryDay: 1,
     },
   },
   loading: false,
