@@ -5,6 +5,7 @@ import { initReactI18next } from "react-i18next"
 
 import translationFR from "./fr/translation.json"
 import translationENG from "./en/translation.json"
+import translationIT from "./it/translation.json"
 
 const resources = {
   fr_FR: {
@@ -12,6 +13,9 @@ const resources = {
   },
   en_EN: {
     translation: translationENG,
+  },
+  it_IT: {
+    translation: translationIT,
   },
 }
 

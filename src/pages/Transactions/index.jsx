@@ -33,6 +33,7 @@ import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { dictionary } from '../../helpers/dictionary';
 import {
   formatMoney, monthOf, monthLabel, todayStr, budgetPeriodLabel, prevMonth,
+  computeAccountUnspent, filterTransactionsForStats, isAccountIncludedInStats,
 } from '../../helpers/finance';
 
 export default function TransactionsPage() {
@@ -141,6 +142,41 @@ export default function TransactionsPage() {
     });
     return { income, expenses, transfers, net: income - expenses };
   }, [filtered]);
+
+  const statsAccounts = useMemo(
+    () => accounts.filter((account) => !account.isArchived && isAccountIncludedInStats(account)),
+    [accounts]
+  );
+  const statsTransactions = useMemo(
+    () => filterTransactionsForStats(transactions, accounts),
+    [transactions, accounts]
+  );
+  const accountUnspent = useMemo(
+    () => computeAccountUnspent(
+      statsAccounts,
+      statsTransactions,
+      monthFilter ? { month: monthFilter, startDay: salaryDay } : { startDay: salaryDay }
+    ),
+    [statsAccounts, statsTransactions, monthFilter, salaryDay]
+  );
+  const accountUnspentRows = useMemo(
+    () => (accountFilter === 'all'
+      ? accountUnspent.rows
+      : accountUnspent.rows.filter((row) => String(row.account._id) === String(accountFilter))),
+    [accountUnspent, accountFilter]
+  );
+  const accountUnspentTotals = useMemo(
+    () => accountUnspentRows.reduce(
+      (totals, row) => ({
+        income: totals.income + row.income,
+        expenses: totals.expenses + row.expenses,
+        transfers: totals.transfers + row.transfersIn - row.transfersOut,
+        unspent: totals.unspent + row.unspent,
+      }),
+      { income: 0, expenses: 0, transfers: 0, unspent: 0 }
+    ),
+    [accountUnspentRows]
+  );
 
   const columns = [
     {
@@ -471,6 +507,90 @@ export default function TransactionsPage() {
                 selectedRowIds={selectedIds}
                 onSelectionChange={setSelectedIds}
               />
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mt-1">
+        <Col xs={12}>
+          <Card className="border-0 shadow-sm">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div className="d-flex align-items-center gap-2">
+                  <FontAwesomeIcon icon={faScaleBalanced} className="text-primary" />
+                  <h5 className="fw-bold mb-0">{t('stats_byAccountTitle')}</h5>
+                </div>
+                <small className="text-muted text-capitalize">
+                  {monthFilter ? monthLabel(monthFilter, i18n.language) : t('transactions_filterAllMonths')}
+                </small>
+              </div>
+              <p className="text-muted small">{t('stats_byAccountHint')}</p>
+              {accountUnspentRows.length === 0 ? (
+                <p className="text-muted mb-0">{t('stats_noData')}</p>
+              ) : (
+                <div className="table-responsive table-scroll-wide">
+                  <table className="table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>{t('account')}</th>
+                        <th className="text-end">{t('stats_colIncome')}</th>
+                        <th className="text-end">{t('stats_colExpenses')}</th>
+                        <th className="text-end">{t('stats_colTransfers')}</th>
+                        <th className="text-end">{t('stats_colLeftover')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accountUnspentRows.map((row) => {
+                        const isSelected = accountFilter === String(row.account._id);
+                        return (
+                          <tr key={row.account._id} className={isSelected ? 'table-light fw-semibold' : ''}>
+                            <td>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                <span
+                                  className="d-inline-block rounded-circle flex-shrink-0"
+                                  style={{ width: 10, height: 10, backgroundColor: row.account.color || '#3B82F6' }}
+                                />
+                                {row.account.name}
+                              </span>
+                            </td>
+                            <td className="text-end text-success">{formatMoney(row.income, currency)}</td>
+                            <td className="text-end text-danger">{formatMoney(row.expenses, currency)}</td>
+                            <td className="text-end">
+                              {row.transfersIn > 0 || row.transfersOut > 0 ? (
+                                <>
+                                  {row.transfersIn > 0 && (
+                                    <div className="small text-success">+{formatMoney(row.transfersIn, currency)}</div>
+                                  )}
+                                  {row.transfersOut > 0 && (
+                                    <div className="small text-danger">-{formatMoney(row.transfersOut, currency)}</div>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
+                            </td>
+                            <td className={`text-end fw-semibold ${row.unspent >= 0 ? 'text-success' : 'text-danger'}`}>
+                              {formatMoney(row.unspent, currency)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {accountFilter === 'all' && (
+                        <tr className="table-primary fw-bold">
+                          <td>{t('total')}</td>
+                          <td className="text-end text-success">{formatMoney(accountUnspentTotals.income, currency)}</td>
+                          <td className="text-end text-danger">{formatMoney(accountUnspentTotals.expenses, currency)}</td>
+                          <td className="text-end">{formatMoney(accountUnspentTotals.transfers, currency)}</td>
+                          <td className={`text-end ${accountUnspentTotals.unspent >= 0 ? 'text-success' : 'text-danger'}`}>
+                            {formatMoney(accountUnspentTotals.unspent, currency)}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardBody>
           </Card>
         </Col>

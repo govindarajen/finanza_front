@@ -21,7 +21,7 @@ import { getProfileRequest } from '../../redux/profile/profileReducer';
 import { getAllAccountsRequest } from '../../redux/accounts/accountsReducer';
 import { getAllCategoriesRequest } from '../../redux/categories/categoriesReducer';
 import { getAllVehiclesRequest, deleteRefuelRequest } from '../../redux/vehicles/vehiclesReducer';
-import { formatMoney, formatNumber } from '../../helpers/finance';
+import { formatMoney, formatNumber, momentLocale } from '../../helpers/finance';
 
 export default function CarPage() {
   const dispatch = useDispatch();
@@ -110,7 +110,7 @@ export default function CarPage() {
 
   const formatDate = (date) => {
     if (!date) return '—';
-    return moment(date).locale((i18n.language || 'fr').startsWith('en') ? 'en' : 'fr').format('DD MMM YYYY');
+    return moment(date).locale(momentLocale(i18n.language)).format('DD MMM YYYY');
   };
 
   const openNewRefuel = () => {

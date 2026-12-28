@@ -40,7 +40,7 @@ import { getAllTransactionsRequest } from '../../redux/transactions/transactions
 import { dictionary } from '../../helpers/dictionary';
 import {
   formatMoney, getMonthlyFixedTotals, occurrencesInBudgetMonth, monthOf, monthLabel,
-  prevMonth, todayStr, dateInMonth, monthRange, budgetPeriodLabel,
+  prevMonth, todayStr, dateInMonth, monthRange, budgetPeriodLabel, momentLocale,
 } from '../../helpers/finance';
 
 export default function RecurringPage() {
@@ -261,7 +261,7 @@ export default function RecurringPage() {
     const isTransfer = rule.type === 'transfer';
     const basePillClass = rule.type === 'income' ? 'income' : isTransfer ? 'transfer' : 'expense';
     const today = todayStr();
-    const locale = (i18n.language || 'fr').startsWith('en') ? 'en' : 'fr';
+    const locale = momentLocale(i18n.language);
 
     const labelFor = (passed) => {
       if (rule.type === 'income') {

@@ -7,6 +7,7 @@ import { PersistGate } from 'redux-persist/integration/react';
 import moment from 'moment';
 
 import 'moment/locale/fr';
+import 'moment/locale/it';
 
 import i18n from './locales/index.jsx'
 import { I18nextProvider, useTranslation } from 'react-i18next';
@@ -66,7 +67,7 @@ function App() {
         // meridiemHour : function (hour, meridiem) {
         //     return /* 0-23 hour, given meridiem token and hour 1-12 */ ;
         // },
-        meridiem : function (hours, minutes, isLower) {
+        meridiem : function (hours) {
             return hours < 12 ? 'PD' : 'MD';
         },
         week : {

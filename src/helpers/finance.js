@@ -1,4 +1,17 @@
 import moment from 'moment';
+import i18n from '../locales/index.jsx';
+
+/** Map an i18n language code to the moment locale used for dates. */
+export const momentLocale = (locale) => {
+  const value = String(locale || 'fr').toLowerCase();
+  if (value.startsWith('en')) return 'en';
+  if (value.startsWith('it')) return 'it';
+  return 'fr';
+};
+
+const numberLocale = () => (
+  String(i18n.language || 'fr').toLowerCase().startsWith('it') ? 'it-IT' : 'fr-FR'
+);
 
 export const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -61,15 +74,13 @@ export const prevMonth = (monthKey, delta = 1) => {
 
 export const monthLabel = (monthKey, locale = 'fr') => {
   if (!monthKey) return '';
-  const m = moment(`${monthKey}-01`);
-  if (locale && locale.startsWith('en')) m.locale('en');
+  const m = moment(`${monthKey}-01`).locale(momentLocale(locale));
   return m.format('MMMM YYYY');
 };
 
 export const monthShortLabel = (monthKey, locale = 'fr') => {
   if (!monthKey) return '';
-  const m = moment(`${monthKey}-01`);
-  if (locale && locale.startsWith('en')) m.locale('en');
+  const m = moment(`${monthKey}-01`).locale(momentLocale(locale));
   return m.format('MMM YY');
 };
 
@@ -115,7 +126,7 @@ export function monthRange(monthKey, startDay = 1) {
 export function budgetPeriodLabel(monthKey, startDay = 1, locale = 'fr') {
   const range = monthRange(monthKey, startDay);
   if (!range) return '';
-  const loc = String(locale || 'fr').startsWith('en') ? 'en' : 'fr';
+  const loc = momentLocale(locale);
   const start = moment(range.startDate).locale(loc).format('DD MMM YYYY');
   const end = moment(range.endDate).locale(loc).format('DD MMM YYYY');
   return `${start} – ${end}`;
@@ -124,15 +135,15 @@ export function budgetPeriodLabel(monthKey, startDay = 1, locale = 'fr') {
 export const formatMoney = (amount, currency = 'EUR') => {
   const n = Number(amount) || 0;
   try {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency || 'EUR' }).format(n);
-  } catch (e) {
+    return new Intl.NumberFormat(numberLocale(), { style: 'currency', currency: currency || 'EUR' }).format(n);
+  } catch {
     return `${n.toFixed(2)} €`;
   }
 };
 
 export const formatNumber = (amount, decimals = 2) => {
   const n = Number(amount) || 0;
-  return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
+  return new Intl.NumberFormat(numberLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
 };
 
 function diffDaysUTC(a, b) {

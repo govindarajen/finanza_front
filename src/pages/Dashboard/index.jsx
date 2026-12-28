@@ -32,9 +32,8 @@ import {
   computeAccountBalances, computeMonthSummary, getMonthSeries, getCategoryTotals,
   getMonthlyFixedTotals, getUpcomingEvents, computeAccountUnspent, filterTransactionsForStats,
   filterRecurringForStats, isAccountIncludedInStats, monthLabel, monthShortLabel,
-  prevMonth, todayStr, formatMoney, monthOf, budgetPeriodLabel,
+  prevMonth, todayStr, formatMoney, monthOf, budgetPeriodLabel, momentLocale,
 } from '../../helpers/finance';
-import { dictionary } from '../../helpers/dictionary';
 import MonthPicker from '../../components/ui/MonthPicker';
 import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import ConfirmDeleteButton from '../../components/ui/ConfirmDeleteButton';
@@ -68,7 +67,7 @@ export default function Dashboard() {
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [unspentPeriod, setUnspentPeriod] = useState('month');
-  const [unspentAccountFilter, setUnspentAccountFilter] = useState('all');
+  const [selectedAccount, setSelectedAccount] = useState('all');
 
   useEffect(() => {
     dispatch(getProfileRequest());
@@ -103,41 +102,59 @@ export default function Dashboard() {
     () => filterRecurringForStats(recurring, accounts),
     [recurring, accounts]
   );
-  const totalBalance = statsAccounts.reduce((sum, account) => sum + (balances[account._id] || 0), 0);
-  const cashBalance = statsAccounts
+  const filteredTransactions = useMemo(() => {
+    if (selectedAccount === 'all') return statsTransactions;
+    return statsTransactions.filter((tx) => (
+      String(tx.accountId) === selectedAccount || String(tx.toAccountId || '') === selectedAccount
+    ));
+  }, [statsTransactions, selectedAccount]);
+  const filteredRecurring = useMemo(() => {
+    if (selectedAccount === 'all') return statsRecurring;
+    return statsRecurring.filter((rule) => (
+      String(rule.accountId) === selectedAccount || String(rule.toAccountId || '') === selectedAccount
+    ));
+  }, [statsRecurring, selectedAccount]);
+  const displayedAccounts = useMemo(
+    () => (selectedAccount === 'all'
+      ? statsAccounts
+      : statsAccounts.filter((account) => String(account._id) === selectedAccount)),
+    [statsAccounts, selectedAccount]
+  );
+  const totalBalance = displayedAccounts.reduce((sum, account) => sum + (balances[account._id] || 0), 0);
+  const cashBalance = displayedAccounts
     .filter((account) => account.type === 'cash')
     .reduce((sum, account) => sum + (balances[account._id] || 0), 0);
 
   const monthStats = useMemo(
-    () => computeMonthSummary(statsTransactions, selectedMonth, salaryDay),
-    [statsTransactions, selectedMonth, salaryDay]
+    () => computeMonthSummary(filteredTransactions, selectedMonth, salaryDay),
+    [filteredTransactions, selectedMonth, salaryDay]
   );
   const series6 = useMemo(
-    () => getMonthSeries(statsTransactions, selectedMonth, 6, salaryDay),
-    [statsTransactions, selectedMonth, salaryDay]
+    () => getMonthSeries(filteredTransactions, selectedMonth, 6, salaryDay),
+    [filteredTransactions, selectedMonth, salaryDay]
   );
   const expenseByCategory = useMemo(
-    () => getCategoryTotals(statsTransactions, categories, {
+    () => getCategoryTotals(filteredTransactions, categories, {
       month: selectedMonth, type: 'expense', startDay: salaryDay,
     }),
-    [statsTransactions, categories, selectedMonth, salaryDay]
+    [filteredTransactions, categories, selectedMonth, salaryDay]
   );
   const planned = useMemo(
-    () => getMonthlyFixedTotals(statsRecurring, selectedMonth, salaryDay),
-    [statsRecurring, selectedMonth, salaryDay]
+    () => getMonthlyFixedTotals(filteredRecurring, selectedMonth, salaryDay),
+    [filteredRecurring, selectedMonth, salaryDay]
   );
   const recentTransactions = useMemo(
-    () => statsTransactions
+    () => filteredTransactions
       .filter((tx) => monthOf(tx.date, salaryDay) === selectedMonth)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
       .slice(0, 5),
-    [statsTransactions, selectedMonth, salaryDay]
+    [filteredTransactions, selectedMonth, salaryDay]
   );
 
   const today = todayStr();
   const upcoming7 = useMemo(
-    () => getUpcomingEvents(statsRecurring, statsTransactions, today, 7),
-    [statsRecurring, statsTransactions, today]
+    () => getUpcomingEvents(filteredRecurring, filteredTransactions, today, 7),
+    [filteredRecurring, filteredTransactions, today]
   );
   const upcomingGroups = useMemo(() => {
     const map = new Map();
@@ -162,12 +179,20 @@ export default function Dashboard() {
   );
   const unspentRows = useMemo(
     () => (
-      unspentAccountFilter === 'all'
+      selectedAccount === 'all'
         ? unspentData.rows
-        : unspentData.rows.filter((row) => String(row.account._id) === String(unspentAccountFilter))
+        : unspentData.rows.filter((row) => String(row.account._id) === selectedAccount)
     ),
-    [unspentData, unspentAccountFilter]
+    [unspentData, selectedAccount]
   );
+  const unspentByType = useMemo(() => {
+    const byType = { bank: 0, savings: 0, cash: 0 };
+    unspentRows.forEach((row) => {
+      const type = row.account.type || 'bank';
+      byType[type] = (byType[type] || 0) + row.unspent;
+    });
+    return byType;
+  }, [unspentRows]);
   const avgLeftover6 = totalLeftover6 / 6;
   const objective = Number(profile?.monthlyObjective) || 0;
   const objectiveProgress = objective > 0
@@ -301,12 +326,27 @@ export default function Dashboard() {
                   <Button color="light" size="sm" onClick={() => { monthTouchedRef.current = true; setSelectedMonth(prevMonth(selectedMonth, -1)); }} aria-label={t('nextMonth')}>
                     <FontAwesomeIcon icon={faChevronRight} />
                   </Button>
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="small text-muted d-none d-sm-inline">{t('account')}</span>
+                    <select
+                      className="form-select form-select-sm"
+                      style={{ minWidth: 150, maxWidth: 210 }}
+                      value={selectedAccount}
+                      onChange={(e) => setSelectedAccount(e.target.value)}
+                      aria-label={t('dashboard_unspentFilterAccount')}
+                    >
+                      <option value="all">{t('dashboard_unspentAllAccounts')}</option>
+                      {statsAccounts.map((account) => (
+                        <option key={account._id} value={account._id}>{account.name}</option>
+                      ))}
+                    </select>
+                  </div>
                   <ResetFiltersButton
                     onClick={() => {
                       monthTouchedRef.current = false;
                       setSelectedMonth(currentBudgetMonth);
                       setUnspentPeriod('month');
-                      setUnspentAccountFilter('all');
+                      setSelectedAccount('all');
                     }}
                   />
                 </div>
@@ -607,24 +647,12 @@ export default function Dashboard() {
                       {t('dashboard_unspentPeriodYear')}
                     </Button>
                   </div>
-                  <select
-                    className="form-select"
-                    style={{ minWidth: 190 }}
-                    value={unspentAccountFilter}
-                    onChange={(e) => setUnspentAccountFilter(e.target.value)}
-                    aria-label={t('dashboard_unspentFilterAccount')}
-                  >
-                    <option value="all">{t('dashboard_unspentAllAccounts')}</option>
-                    {unspentData.rows.map((row) => (
-                      <option key={row.account._id} value={row.account._id}>{row.account.name}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
 
               <Row className="g-3 mb-3">
                 {unspentTypes.map((type) => {
-                  const value = Number(unspentData.byType[type.key]) || 0;
+                  const value = Number(unspentByType[type.key]) || 0;
                   return (
                     <Col md={4} xs={12} key={type.key}>
                       <div
@@ -708,9 +736,9 @@ export default function Dashboard() {
                   {t('dashboard_upcoming7Title')}
                 </h5>
                 <small className="text-muted">
-                  {moment(upcoming7.dates[0]).locale(locale.startsWith('en') ? 'en' : 'fr').format('DD MMM')}
+                  {moment(upcoming7.dates[0]).locale(momentLocale(locale)).format('DD MMM')}
                   {' — '}
-                  {moment(upcoming7.dates[upcoming7.dates.length - 1]).locale(locale.startsWith('en') ? 'en' : 'fr').format('DD MMM')}
+                  {moment(upcoming7.dates[upcoming7.dates.length - 1]).locale(momentLocale(locale)).format('DD MMM')}
                 </small>
               </div>
               {upcomingGroups.length === 0 ? (
@@ -722,7 +750,7 @@ export default function Dashboard() {
                       <div className="upcoming-date-box">
                         <span className="upcoming-day">{moment(group.date).format('DD')}</span>
                         <span className="upcoming-month">
-                          {moment(group.date).locale(locale.startsWith('en') ? 'en' : 'fr').format('MMM')}
+                          {moment(group.date).locale(momentLocale(locale)).format('MMM')}
                         </span>
                       </div>
                       <div className="flex-grow-1 min-w-0 d-flex flex-column gap-2">

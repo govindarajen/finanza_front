@@ -7,7 +7,7 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowTrendUp, faArrowTrendDown, faCoins, faPercent, faChartPie,
-  faChevronLeft, faChevronRight, faRepeat,
+  faChevronLeft, faChevronRight, faRepeat, faWallet,
 } from '@fortawesome/free-solid-svg-icons';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
@@ -24,6 +24,7 @@ import ResetFiltersButton from '../../components/ui/ResetFiltersButton';
 import LoadingBlock from '../../components/ui/LoadingBlock';
 import {
   computeMonthSummary, getMonthSeries, getCategoryTotals, getRecurringProjection,
+  computeAccountUnspent, isAccountIncludedInStats,
   filterTransactionsForStats, filterRecurringForStats,
   formatMoney, monthShortLabel, monthLabel, prevMonth, pad2, monthOf, todayStr, budgetPeriodLabel,
 } from '../../helpers/finance';
@@ -58,6 +59,10 @@ export default function StatsPage() {
     () => filterRecurringForStats(recurring, accounts),
     [recurring, accounts]
   );
+  const statsAccounts = useMemo(
+    () => accounts.filter((account) => !account.isArchived && isAccountIncludedInStats(account)),
+    [accounts]
+  );
   const locale = i18n.language || 'fr';
 
   const now = new Date();
@@ -67,6 +72,20 @@ export default function StatsPage() {
   const periodTouchedRef = useRef(false);
   const [scope, setScope] = useState('year');
   const [breakdownType, setBreakdownType] = useState('expense');
+  const [selectedAccount, setSelectedAccount] = useState('all');
+
+  const filteredTransactions = useMemo(() => {
+    if (selectedAccount === 'all') return statsTransactions;
+    return statsTransactions.filter((tx) => (
+      String(tx.accountId) === selectedAccount || String(tx.toAccountId || '') === selectedAccount
+    ));
+  }, [statsTransactions, selectedAccount]);
+  const filteredRecurring = useMemo(() => {
+    if (selectedAccount === 'all') return statsRecurring;
+    return statsRecurring.filter((rule) => (
+      String(rule.accountId) === selectedAccount || String(rule.toAccountId || '') === selectedAccount
+    ));
+  }, [statsRecurring, selectedAccount]);
 
   useEffect(() => {
     if (periodTouchedRef.current) return;
@@ -93,8 +112,8 @@ export default function StatsPage() {
   );
 
   const monthlyRows = useMemo(
-    () => months.map((month) => computeMonthSummary(statsTransactions, month, salaryDay)),
-    [months, statsTransactions, salaryDay]
+    () => months.map((month) => computeMonthSummary(filteredTransactions, month, salaryDay)),
+    [months, filteredTransactions, salaryDay]
   );
 
   const yearTotals = useMemo(() => {
@@ -117,8 +136,8 @@ export default function StatsPage() {
     : 0;
 
   const sixMonths = useMemo(
-    () => getMonthSeries(statsTransactions, selectedMonth, 6, salaryDay),
-    [statsTransactions, selectedMonth, salaryDay]
+    () => getMonthSeries(filteredTransactions, selectedMonth, 6, salaryDay),
+    [filteredTransactions, selectedMonth, salaryDay]
   );
   const sixTotals = useMemo(() => {
     const income = sixMonths.reduce((sum, row) => sum + row.income, 0);
@@ -127,15 +146,44 @@ export default function StatsPage() {
   }, [sixMonths]);
 
   const categoryTotals = useMemo(
-    () => getCategoryTotals(statsTransactions, categories, scope === 'year'
+    () => getCategoryTotals(filteredTransactions, categories, scope === 'year'
       ? { year: selectedYear, type: breakdownType, startDay: salaryDay }
       : { month: selectedMonth, type: breakdownType, startDay: salaryDay }),
-    [statsTransactions, categories, scope, selectedYear, selectedMonth, breakdownType, salaryDay]
+    [filteredTransactions, categories, scope, selectedYear, selectedMonth, breakdownType, salaryDay]
+  );
+
+  const accountUnspent = useMemo(
+    () => computeAccountUnspent(
+      statsAccounts,
+      statsTransactions,
+      scope === 'year'
+        ? { year: selectedYear, startDay: salaryDay }
+        : { month: selectedMonth, startDay: salaryDay }
+    ),
+    [statsAccounts, statsTransactions, scope, selectedYear, selectedMonth, salaryDay]
+  );
+  const accountUnspentRows = useMemo(
+    () => (selectedAccount === 'all'
+      ? accountUnspent.rows
+      : accountUnspent.rows.filter((row) => String(row.account._id) === selectedAccount)),
+    [accountUnspent, selectedAccount]
+  );
+  const accountUnspentTotals = useMemo(
+    () => accountUnspentRows.reduce(
+      (totals, row) => ({
+        income: totals.income + row.income,
+        expenses: totals.expenses + row.expenses,
+        transfers: totals.transfers + row.transfersIn - row.transfersOut,
+        unspent: totals.unspent + row.unspent,
+      }),
+      { income: 0, expenses: 0, transfers: 0, unspent: 0 }
+    ),
+    [accountUnspentRows]
   );
 
   const projection = useMemo(
-    () => getRecurringProjection(statsRecurring, currentBudgetMonth, 6, salaryDay),
-    [statsRecurring, currentBudgetMonth, salaryDay]
+    () => getRecurringProjection(filteredRecurring, currentBudgetMonth, 6, salaryDay),
+    [filteredRecurring, currentBudgetMonth, salaryDay]
   );
   const projectionNet = projection.reduce((sum, row) => sum + row.net, 0);
   const projectionIncome = projection.reduce((sum, row) => sum + row.income, 0);
@@ -251,6 +299,21 @@ export default function StatsPage() {
                 <Button color="light" size="sm" onClick={() => { periodTouchedRef.current = true; setSelectedYear(String(Number(selectedYear) + 1)); }} aria-label={t('nextYear')}>
                   <FontAwesomeIcon icon={faChevronRight} />
                 </Button>
+                <div className="d-flex align-items-center gap-2">
+                  <span className="small text-muted">{t('account')}</span>
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ minWidth: 160, maxWidth: 220 }}
+                    value={selectedAccount}
+                    onChange={(e) => setSelectedAccount(e.target.value)}
+                    aria-label={t('stats_accountFilter')}
+                  >
+                    <option value="all">{t('stats_allAccounts')}</option>
+                    {statsAccounts.map((account) => (
+                      <option key={account._id} value={account._id}>{account.name}</option>
+                    ))}
+                  </select>
+                </div>
                 <ResetFiltersButton
                   onClick={() => {
                     periodTouchedRef.current = false;
@@ -258,6 +321,7 @@ export default function StatsPage() {
                     setSelectedMonth(currentBudgetMonth);
                     setScope('year');
                     setBreakdownType('expense');
+                    setSelectedAccount('all');
                   }}
                 />
               </div>
@@ -582,6 +646,90 @@ export default function StatsPage() {
                   </tbody>
                 </table>
               </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row className="g-3 mt-1">
+        <Col xs={12}>
+          <Card className="dashboard-card border-0 shadow-sm">
+            <CardBody className="p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div className="d-flex align-items-center gap-2">
+                  <FontAwesomeIcon icon={faWallet} className="text-primary" />
+                  <h5 className="fw-bold mb-0">{t('stats_byAccountTitle')}</h5>
+                </div>
+                <small className="text-muted text-capitalize">
+                  {scope === 'year' ? selectedYear : monthLabel(selectedMonth, locale)}
+                </small>
+              </div>
+              <p className="text-muted small">{t('stats_byAccountHint')}</p>
+              {accountUnspentRows.length === 0 ? (
+                <p className="text-muted mb-0">{t('stats_noData')}</p>
+              ) : (
+                <div className="table-responsive table-scroll-wide">
+                  <table className="table align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>{t('account')}</th>
+                        <th className="text-end">{t('stats_colIncome')}</th>
+                        <th className="text-end">{t('stats_colExpenses')}</th>
+                        <th className="text-end">{t('stats_colTransfers')}</th>
+                        <th className="text-end">{t('stats_colLeftover')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accountUnspentRows.map((row) => {
+                        const isSelected = selectedAccount === String(row.account._id);
+                        return (
+                          <tr key={row.account._id} className={isSelected ? 'table-light fw-semibold' : ''}>
+                            <td>
+                              <span className="d-inline-flex align-items-center gap-2">
+                                <span
+                                  className="d-inline-block rounded-circle flex-shrink-0"
+                                  style={{ width: 10, height: 10, backgroundColor: row.account.color || '#3B82F6' }}
+                                />
+                                {row.account.name}
+                              </span>
+                            </td>
+                            <td className="text-end text-success">{formatMoney(row.income, currency)}</td>
+                            <td className="text-end text-danger">{formatMoney(row.expenses, currency)}</td>
+                            <td className="text-end">
+                              {row.transfersIn > 0 || row.transfersOut > 0 ? (
+                                <>
+                                  {row.transfersIn > 0 && (
+                                    <div className="small text-success">+{formatMoney(row.transfersIn, currency)}</div>
+                                  )}
+                                  {row.transfersOut > 0 && (
+                                    <div className="small text-danger">-{formatMoney(row.transfersOut, currency)}</div>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
+                            </td>
+                            <td className={`text-end fw-semibold ${row.unspent >= 0 ? 'text-success' : 'text-danger'}`}>
+                              {formatMoney(row.unspent, currency)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {selectedAccount === 'all' && (
+                        <tr className="table-primary fw-bold">
+                          <td>{t('total')}</td>
+                          <td className="text-end text-success">{formatMoney(accountUnspentTotals.income, currency)}</td>
+                          <td className="text-end text-danger">{formatMoney(accountUnspentTotals.expenses, currency)}</td>
+                          <td className="text-end">{formatMoney(accountUnspentTotals.transfers, currency)}</td>
+                          <td className={`text-end ${accountUnspentTotals.unspent >= 0 ? 'text-success' : 'text-danger'}`}>
+                            {formatMoney(accountUnspentTotals.unspent, currency)}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardBody>
           </Card>
         </Col>
